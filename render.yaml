@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: ai-research-assistant-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: STORAGE_BACKEND
+        value: gridfs
+      - key: OCR_CONCURRENCY
+        value: "1"
+      - key: MAX_IMAGE_PIXELS
+        value: "25000000"
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
