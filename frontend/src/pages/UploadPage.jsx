@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "react-toastify";
-import axios from "axios";
+import API from "../services/api";
 import { useNavigate }
 from "react-router-dom";
 function UploadPage() {
@@ -24,7 +24,7 @@ function UploadPage() {
 
     if (!pdf) {
 
-      alert("Please select a file");
+      toast.warning("Please select a file");
 
       return;
     }
@@ -37,36 +37,22 @@ function UploadPage() {
 
       formData.append("pdf", pdf);
 
-      const token =
-  localStorage.getItem(
-    "token"
-  );
-console.log(token);
-      const response = await axios.post(
-
-        "http://localhost:5000/api/upload/pdf",
-
+      const response = await API.post(
+        "/upload/pdf",
         formData,
-
         {
           headers: {
-
-            "Content-Type":
-              "multipart/form-data",
-
-            Authorization:
-              `Bearer ${token}`,
+            "Content-Type": "multipart/form-data",
           },
         }
       );
-const fileId =
+      const fileId = response.data.upload._id;
 
-  response.data.upload._id;
-      console.log(response.data);
-
-      toast.success(
-        "File Uploaded Successfully"
-      );
+      if (response.data.warning) {
+        toast.warning(response.data.warning);
+      } else {
+        toast.success("File Uploaded Successfully");
+      }
 setTimeout(() => {
 
   navigate(
@@ -80,9 +66,7 @@ setTimeout(() => {
 
     } catch (error) {
 
-      console.log(error);
-
-      toast.error("Upload Failed");
+      toast.error(error.response?.data?.message || "Upload Failed");
 
       setLoading(false);
     }

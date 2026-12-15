@@ -2,7 +2,62 @@ import { useEffect, useState } from "react";
 import {
   useTheme,
 } from "../context/ThemeContext";
-import axios from "axios";
+import API, { fetchAuthenticatedFileBlobUrl } from "../services/api";
+
+function AuthThumbnail({ fileId, title }) {
+  const [src, setSrc] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl = null;
+
+    fetchAuthenticatedFileBlobUrl(fileId)
+      .then(({ url }) => {
+        if (!active) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        objectUrl = url;
+        setSrc(url);
+      })
+      .catch(() => {
+        if (active) setSrc(null);
+      });
+
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [fileId]);
+
+  if (!src) {
+    return (
+      <div
+        className="d-flex justify-content-center align-items-center rounded"
+        style={{
+          height: "180px",
+          background: "rgba(255,255,255,0.06)",
+          border: "1px solid rgba(255,255,255,0.08)",
+        }}
+      >
+        <span style={{ color: "#94a3b8" }}>Preview unavailable</span>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={title}
+      className="img-fluid rounded"
+      style={{
+        height: "180px",
+        objectFit: "cover",
+        width: "100%",
+      }}
+    />
+  );
+}
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 
@@ -19,21 +74,7 @@ const deleteFile = async (id) => {
   if (!confirmDelete) return;
 
   try {
-const token =
-  localStorage.getItem("token");
-
-await axios.delete(
-
-  `http://localhost:5000/api/history/${id}`,
-
-  {
-    headers: {
-
-      Authorization:
-        `Bearer ${token}`,
-    },
-  }
-);
+    await API.delete(`/history/${id}`);
 
     // REMOVE FROM UI
 
@@ -45,9 +86,7 @@ await axios.delete(
 
     toast.success("File Deleted");
 
-  } catch (error) {
-
-    console.log(error);
+  } catch {
 
     toast.error("Delete Failed");
   }
@@ -68,37 +107,15 @@ await axios.delete(
         const fetchFiles = async () => {
 
             try {
-
-                const token =
-                    localStorage.getItem(
-                        "token"
-                    );
-
-                console.log(token);
-
-                const response =
-                    await axios.get(
-
-                        "http://localhost:5000/api/history",
-
-                        {
-                            headers: {
-
-                                Authorization:
-                                    `Bearer ${token}`,
-                            },
-                        }
-                    );
+                const response = await API.get("/history");
 
                 setFiles(response.data);
 
                 setLoading(false);
 
-            } catch (error) {
+            } catch {
 
-                console.log(
-                    error.response?.data
-                );
+                toast.error("Failed to load files");
 
                 setLoading(false);
             }
@@ -266,8 +283,6 @@ transition:
 
  color: "white",
 
-  transition: "0.3s",
-
     cursor: "pointer",
   boxShadow:
   "0 10px 30px rgba(0,0,0,0.25)",
@@ -311,20 +326,7 @@ onMouseLeave={(e) => {
 
   {file.fileType === "image" ? (
 
-    <img
-  src={`http://localhost:5000/${file.fileUrl}`}
-
-  alt={file.title}
-
-  className="img-fluid rounded"
-
-  style={{
-    height: "180px",
-    objectFit: "cover",
-    width: "100%",
-  }}
-
-    />
+    <AuthThumbnail fileId={file._id} title={file.title} />
 
   ) : (
 

@@ -1,5 +1,6 @@
 import { useEffect, useState }from "react";
-import axios from "axios";
+import API from "../services/api";
+import { toast } from "react-toastify";
 
 import { useNavigate }from "react-router-dom";
 
@@ -15,30 +16,13 @@ function Dashboard() {
 
       try {
 
-        const token =
-  localStorage.getItem(
-    "token"
-  );
-
-const response =
-  await axios.get(
-
-    "http://localhost:5000/api/history",
-
-    {
-      headers: {
-
-        Authorization:
-          `Bearer ${token}`,
-      },
-    }
-  );
+        const response = await API.get("/history");
 
         setFiles(response.data);
 
-      } catch (error) {
+      } catch {
 
-        console.log(error);
+        toast.error("Failed to load dashboard files");
       }
     };
 
@@ -246,9 +230,6 @@ overflow: "hidden",
 
   border:
    "1px solid rgba(255,255,255,0.12)",
-
-  boxShadow:
-  "0 10px 35px rgba(0,0,0,0.35)",
 }}
       >
 
@@ -289,6 +270,7 @@ overflow: "hidden",
             recentFiles.map((file) => (
 
               <div
+  key={file._id}
   className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3"
   style={{
     padding: "24px 10px",

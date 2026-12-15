@@ -1,18 +1,10 @@
-import { Navigate }
-from "react-router-dom";
+import { Navigate } from "react-router-dom";
 
-function PrivateRoute({
-  children,
-}) {
+function PrivateRoute({ children }) {
+  const token = localStorage.getItem("token");
+  const userInfo = localStorage.getItem("userInfo");
 
-  const userInfo =
-    localStorage.getItem(
-      "userInfo"
-    );
-
-  return userInfo
-    ? children
-    : <Navigate to="/login" />;
+  return token && userInfo ? children : <Navigate to="/login" replace />;
 }
 
 export default PrivateRoute;

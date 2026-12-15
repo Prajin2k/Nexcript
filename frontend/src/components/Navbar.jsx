@@ -3,23 +3,21 @@ import {
   useNavigate
 } from "react-router-dom";
 import { FaBars } from "react-icons/fa";
-import {
-  useState
-} from "react";
 
 function Navbar({ setSidebarOpen }) {
   
   const navigate = useNavigate();
 
-  const userInfo = JSON.parse(
-    localStorage.getItem("userInfo")
-  );
+  let userInfo;
+  try {
+    userInfo = JSON.parse(localStorage.getItem("userInfo"));
+  } catch {
+    userInfo = null;
+  }
 
   const logoutHandler = () => {
-
-    localStorage.removeItem(
-      "userInfo"
-    );
+    localStorage.removeItem("token");
+    localStorage.removeItem("userInfo");
 
     navigate("/login");
     window.location.reload();

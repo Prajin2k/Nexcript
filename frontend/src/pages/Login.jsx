@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { toast } from "react-toastify";
 import { Link, useNavigate } from 'react-router-dom';
 import { FaBrain } from 'react-icons/fa';
@@ -11,6 +11,7 @@ export default function Login() {
     email: '',
     password: '',
   });
+  const [submitting, setSubmitting] = useState(false);
 
   const handleChange = (e) => {
     setFormData({
@@ -20,14 +21,12 @@ export default function Login() {
   };
 
   const handleSubmit = async (e) => {
-
   e.preventDefault();
+  if (submitting) return;
 
   try {
-
+    setSubmitting(true);
     const data = await loginUser(formData);
-
-    console.log(data);
 
     localStorage.setItem("token", data.token);
 
@@ -37,23 +36,13 @@ export default function Login() {
     );
 
     toast.success(
-
   "Login Successful 🚀",
-
   {
-
     style: {
-
-      background:
-        "#0f172a",
-
+      background: "#0f172a",
       color: "white",
-      
-      border:
-        "1px solid rgba(56,189,248,0.25)",
-
+      border: "1px solid rgba(56,189,248,0.25)",
       borderRadius: "12px",
-
       padding: "14px",
     },
   }
@@ -62,29 +51,20 @@ export default function Login() {
     navigate("/dashboard");
     window.location.reload();
   } catch (error) {
-
     toast.error(
-
-  error.response.data.message,
-
+  error.response?.data?.message || "Login failed. Please try again.",
   {
-
     style: {
-
-      background:
-        "#0f172a",
-
+      background: "#0f172a",
       color: "white",
-
-      border:
-        "1px solid rgba(239,68,68,0.25)",
-
+      border: "1px solid rgba(239,68,68,0.25)",
       borderRadius: "12px",
-
       padding: "14px",
     },
   }
 );
+  } finally {
+    setSubmitting(false);
   }
 };
   return (
@@ -262,6 +242,7 @@ onBlur={(e) => {
 
               <button
                 type="submit"
+                disabled={submitting}
                 className="auth-btn w-100"
                 style={{
 

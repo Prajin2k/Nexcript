@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { FaBrain } from 'react-icons/fa';
 import { toast } from "react-toastify";
@@ -14,6 +14,7 @@ export default function Register() {
     password: '',
     confirmPassword: '',
   });
+  const [submitting, setSubmitting] = useState(false);
 
   const handleChange = (e) => {
     setFormData({
@@ -25,8 +26,8 @@ export default function Register() {
   
 
   const handleSubmit = async (e) => {
-
   e.preventDefault();
+  if (submitting) return;
 
   try {
     if (
@@ -40,9 +41,12 @@ export default function Register() {
 
   return;
 }
-    const data = await registerUser(formData);
-
-    console.log(data);
+    setSubmitting(true);
+    await registerUser({
+      name: formData.name,
+      email: formData.email,
+      password: formData.password,
+    });
 
     toast.success("Registration Successful");
 
@@ -50,7 +54,9 @@ export default function Register() {
 
   } catch (error) {
 
-    toast.error(error.response.data.message);
+    toast.error(error.response?.data?.message || "Registration failed. Please try again.");
+  } finally {
+    setSubmitting(false);
   }
 };
 
@@ -264,6 +270,7 @@ export default function Register() {
 
               <button
                 type="submit"
+                disabled={submitting}
                 className="auth-btn w-100"
                 style={{
 

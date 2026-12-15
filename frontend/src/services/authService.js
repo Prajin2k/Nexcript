@@ -1,29 +1,13 @@
-import axios from "axios";
-
-const API = "http://localhost:5000/api/auth";
-
+import API from "./api";
 
 // REGISTER
-
 export const registerUser = async (userData) => {
-
-  const response = await axios.post(
-    `${API}/register`,
-    userData
-  );
-
+  const response = await API.post("/auth/register", userData);
   return response.data;
 };
 
-
 // LOGIN
-
 export const loginUser = async (userData) => {
-
-  const response = await axios.post(
-    `${API}/login`,
-    userData
-  );
-
+  const response = await API.post("/auth/login", userData);
   return response.data;
 };

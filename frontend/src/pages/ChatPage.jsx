@@ -8,7 +8,7 @@ import {
 } from "react-icons/fa";
 import { useNavigate }
 from "react-router-dom";
-import axios from "axios";
+import API from "../services/api";
 import ReactMarkdown from "react-markdown";
 import { useParams } from "react-router-dom";
 import {
@@ -32,33 +32,30 @@ setListening] =
   const [loading, setLoading] =
     useState(false);
 
-  // AUTO SCROLL
-
+  // AUTO SCROLL & TIMER REF
   const chatEndRef = useRef(null);
-useEffect(() => {
+  const typingTimerRef = useRef(null);
 
-  const fetchChatHistory =
-    async () => {
+  useEffect(() => {
+    return () => {
+      if (typingTimerRef.current) {
+        clearInterval(typingTimerRef.current);
+      }
+    };
+  }, []);
 
+  useEffect(() => {
+    const fetchChatHistory = async () => {
       try {
-
-        const response =
-          await axios.get(
-
-            `http://localhost:5000/api/chat/${id}`
-          );
-
+        const response = await API.get(`/chat/${id}`);
         setMessages(response.data);
-
       } catch (error) {
-
-        console.log(error);
+        toast.error(error.response?.data?.message || "Failed to load chat history");
       }
     };
 
-  fetchChatHistory();
-
-}, [id]);
+    fetchChatHistory();
+  }, [id]);
   useEffect(() => {
 
     chatEndRef.current?.scrollIntoView({
@@ -66,120 +63,79 @@ useEffect(() => {
     });
 
   }, [messages]);
-const typeMessage = (
-  text,
-  callback
-) => {
-
-  let index = 0;
-
-  let currentText = "";
-
-  const interval = setInterval(() => {
-
-    currentText += text[index];
-
-    callback(currentText);
-
-    index++;
-
-    if (index >= text.length) {
-
-      clearInterval(interval);
+  const typeMessage = (fullText, messageId) => {
+    if (typingTimerRef.current) {
+      clearInterval(typingTimerRef.current);
     }
 
-  }, 15);
-};
-  // SEND QUESTION
+    const text = typeof fullText === "string" ? fullText : "";
+    if (!text) return;
 
+    let index = 0;
+
+    typingTimerRef.current = setInterval(() => {
+      index += 1;
+      const slice = text.slice(0, index);
+
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg._clientId === messageId ? { ...msg, text: slice } : msg
+        )
+      );
+
+      if (index >= text.length) {
+        clearInterval(typingTimerRef.current);
+        typingTimerRef.current = null;
+      }
+    }, 15);
+  };
+
+  // SEND QUESTION
   const sendQuestion = async () => {
+    if (loading) return;
 
     if (!question.trim()) {
-
-      alert("Enter Question");
-
+      toast.warning("Please enter a question");
       return;
     }
 
+    const askedQuestion = question.trim();
+
     try {
-
       setLoading(true);
-
-      // USER MESSAGE
-
-      const userMessage = {
-
-        sender: "user",
-
-        text: question,
-
-        time:
-          new Date().toLocaleTimeString(),
-      };
-
-      setMessages((prev) => [
-        ...prev,
-        userMessage,
-      ]);
-
-      // API CALL
-
-      const response = await axios.post(
-
-        `http://localhost:5000/api/chat/${id}`,
-
-        {
-          question,
-        }
-      );
-
-      // AI MESSAGE
-
-      const aiMessage = {
-
-  sender: "ai",
-
-  text: "",
-
-  time:
-    new Date().toLocaleTimeString(),
-};
-
-// TYPE MESSAGE
-
-typeMessage(
-  response.data.answer,
-
-  (typedText) => {
-
-    setMessages((prev) => {
-
-      const updated = [...prev];
-
-      updated[
-        updated.length - 1
-      ].text = typedText;
-
-      return [...updated];
-    });
-  }
-);
-
-      setMessages((prev) => [
-        ...prev,
-        aiMessage,
-      ]);
-
       setQuestion("");
 
-      setLoading(false);
+      // USER MESSAGE
+      const userMessage = {
+        _clientId: `user-${Date.now()}`,
+        sender: "user",
+        text: askedQuestion,
+        time: new Date().toLocaleTimeString(),
+      };
 
+      setMessages((prev) => [...prev, userMessage]);
+
+      // API CALL
+      const response = await API.post(`/chat/${id}`, {
+        question: askedQuestion,
+      });
+
+      const answerText = response.data?.answer || "";
+      const aiMessageId = `ai-${Date.now()}`;
+
+      // Append placeholder AI message immutably BEFORE starting typing timer
+      const aiMessage = {
+        _clientId: aiMessageId,
+        sender: "ai",
+        text: "",
+        time: new Date().toLocaleTimeString(),
+      };
+
+      setMessages((prev) => [...prev, aiMessage]);
+      typeMessage(answerText, aiMessageId);
     } catch (error) {
-
-      console.log(error);
-
-      toast.error("Chat Failed");
-
+      toast.error(error.response?.data?.message || "Chat Failed");
+    } finally {
       setLoading(false);
     }
   };
@@ -193,7 +149,7 @@ const startListening = () => {
 
   if (!SpeechRecognition) {
 
-    alert(
+    toast.error(
       "Speech Recognition not supported"
     );
 

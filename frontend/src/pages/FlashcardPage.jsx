@@ -1,7 +1,8 @@
 import { useEffect, useState }
 from "react";
 
-import axios from "axios";
+import API from "../services/api";
+import { toast } from "react-toastify";
 
 import { useParams }
 from "react-router-dom";
@@ -40,24 +41,7 @@ function FlashcardPage() {
 
         try {
 
-          const token =
-            localStorage.getItem(
-              "token"
-            );
-
-          const response =
-            await axios.get(
-
-              `http://localhost:5000/api/flashcards/${id}`,
-
-              {
-                headers: {
-
-                  Authorization:
-                    `Bearer ${token}`,
-                },
-              }
-            );
+          const response = await API.get(`/flashcards/${id}`);
 
           setFlashcards(
             response.data.flashcards
@@ -67,7 +51,7 @@ function FlashcardPage() {
 
         } catch (error) {
 
-          console.log(error);
+          toast.error(error.response?.data?.message || "Failed to load flashcards");
 
           setLoading(false);
         }

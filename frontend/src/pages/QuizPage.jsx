@@ -1,7 +1,8 @@
-import { useEffect, useState }
+import { useState }
 from "react";
 
-import axios from "axios";
+import API from "../services/api";
+import { toast } from "react-toastify";
 
 import { useParams }
 from "react-router-dom";
@@ -35,47 +36,38 @@ const [showResult,
 setShowResult] =
     useState(false);
   
-  const [difficulty,
-setDifficulty] =
-  useState("");
-
-const [quizStarted,
+  const [quizStarted,
 setQuizStarted] =
     useState(false);
   
   const [loading, setLoading] =
     useState(false);
+  const [resultSaved, setResultSaved] =
+    useState(false);
 
   // FETCH QUIZ
 
-  const fetchQuiz =
-  async (level) => {
+  const fetchQuiz = async (level) => {
+    try {
+      setLoading(true);
+      setResultSaved(false);
+      setCurrentQuestion(0);
+      setScore(0);
+      setSelectedAnswer(null);
+      setShowResult(false);
 
-  try {
-
-    setLoading(true);
-
-    const response =
-      await axios.get(
-
-        `http://localhost:5000/api/quiz/${id}?difficulty=${level}`
+      const response = await API.get(
+        `/quiz/${id}?difficulty=${encodeURIComponent(level)}`
       );
 
-    setQuiz(
-      response.data.quiz
-    );
-
-    setQuizStarted(true);
-
-    setLoading(false);
-
-  } catch (error) {
-
-    console.log(error);
-
-    setLoading(false);
-  }
-};
+      setQuiz(response.data.quiz || []);
+      setQuizStarted(true);
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to generate quiz");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleAnswer =
   (option) => {
@@ -110,64 +102,21 @@ setQuizStarted] =
      saveQuizResult();
   }
   };
-  const saveQuizResult =
-  async () => {
+  const saveQuizResult = async () => {
+    if (resultSaved || quiz.length === 0) return;
 
     try {
-
-      const token =
-        localStorage.getItem(
-          "token"
-        );
-
-      await axios.post(
-
-        "http://localhost:5000/api/quiz-results/save",
-
-        {
-
-          fileId: id,
-
-          score: score,
-
-          total: quiz.length,
-        },
-
-        {
-          headers: {
-
-            Authorization:
-              `Bearer ${token}`,
-          },
-        }
-      );
- await axios.post(
-
-  "https://hook.eu1.make.com/ihxptqp67c0aip42tygjvdrjtx6u3t5e",
-
-  {
-
-    score,
-
-    total: quiz.length,
-
-    percentage:
-      Math.round(
-        (score / quiz.length) * 100
-      ),
-      email:
-    JSON.parse(
-      localStorage.getItem(
-        "userInfo"
-      )
-    )?.email,
-  }
-);
-    } catch (error) {
-
-      console.log(error);
+      setResultSaved(true);
+      await API.post("/quiz-results/save", {
+        fileId: id,
+        score: score,
+        total: quiz.length,
+      });
+    } catch {
+      setResultSaved(false);
+      toast.error("Could not save quiz result");
     }
-    };
+  };
  
   return (
 
@@ -228,9 +177,6 @@ setQuizStarted] =
         className="btn btn-success"
 
         onClick={() => {
-
-          setDifficulty("easy");
-
           fetchQuiz("easy");
         }}
       >
@@ -243,9 +189,6 @@ setQuizStarted] =
         className="btn btn-warning"
 
         onClick={() => {
-
-          setDifficulty("moderate");
-
           fetchQuiz("moderate");
         }}
       >
@@ -258,9 +201,6 @@ setQuizStarted] =
         className="btn btn-danger"
 
         onClick={() => {
-
-          setDifficulty("hard");
-
           fetchQuiz("hard");
         }}
       >

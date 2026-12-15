@@ -1,7 +1,8 @@
 import { useEffect, useState }
 from "react";
 
-import axios from "axios";
+import API from "../services/api";
+import { toast } from "react-toastify";
 
 import {
   useParams,
@@ -26,23 +27,7 @@ function FileDetailsPage() {
 
       try {
 
-        const token =
-          localStorage.getItem(
-            "token"
-          );
-
-        const response =
-          await axios.get(
-
-            "http://localhost:5000/api/history",
-
-            {
-              headers: {
-                Authorization:
-                  `Bearer ${token}`,
-              },
-            }
-          );
+        const response = await API.get("/history");
 
         const selectedFile =
           response.data.find(
@@ -52,9 +37,9 @@ function FileDetailsPage() {
 
         setFile(selectedFile);
 
-      } catch (error) {
+      } catch {
 
-        console.log(error);
+        toast.error("Failed to load file details");
       }
     };
 

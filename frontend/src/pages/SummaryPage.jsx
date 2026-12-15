@@ -2,10 +2,9 @@ import { useEffect, useState }
 from "react";
 import { useNavigate }
 from "react-router-dom";
-import axios from "axios";
-import jsPDF from "jspdf";
-import { useParams }
-from "react-router-dom";
+import API from "../services/api";
+import { toast } from "react-toastify";
+import { useParams } from "react-router-dom";
 
 import ReactMarkdown
 from "react-markdown";
@@ -29,8 +28,8 @@ setProgress] =
 const [status,
 setStatus] =
   useState("Preparing AI analysis...");
-const downloadPDF = () => {
-
+const downloadPDF = async () => {
+  const { default: jsPDF } = await import("jspdf");
   const doc = new jsPDF();
 
   // PAGE WIDTH
@@ -223,19 +222,13 @@ const translateSummary =
 
       setLoading(true);
 
-      const response =
-        await axios.post(
-
-          "http://localhost:5000/api/ai/translate",
-
-          {
-
-            text: summary,
-
-            language:
-              selectedLanguage,
-          }
-        );
+      const response = await API.post(
+        "/ai/translate",
+        {
+          text: summary,
+          language: selectedLanguage,
+        }
+      );
 
       setSummary(
         response.data.translation
@@ -247,9 +240,9 @@ const translateSummary =
 
       setLoading(false);
 
-    } catch (error) {
+    } catch {
 
-      console.log(error);
+      toast.error("Translation failed");
 
       setLoading(false);
     }
@@ -293,90 +286,27 @@ useEffect(() => {
 
       try {
 
-        const token =
-          localStorage.getItem(
-            "token"
-          );
-const historyResponse =
-  await axios.get(
+const historyResponse = await API.get("/history");
 
-    "http://localhost:5000/api/history",
+let selectedFile = historyResponse.data.find(
+  (item) => item._id === id
+);
 
-    {
-      headers: {
-
-        Authorization:
-          `Bearer ${token}`,
-      },
-    }
-  );
-
-let selectedFile =
-
-  historyResponse.data.find(
-    (item) =>
-      item._id === id
-  );
-
-if (
-  selectedFile &&
-  !selectedFile.summary
-) {
-
-  setStatus(
-    "Generating AI summary..."
-  );
-
+if (selectedFile && !selectedFile.summary) {
+  setStatus("Generating AI summary...");
   setProgress(30);
 
-  await axios.post(
+  const summaryResponse = await API.post(`/ai/summary/${id}`, {});
 
-    `http://localhost:5000/api/ai/summary/${id}`,
-
-    {},
-
-    {
-      headers: {
-
-        Authorization:
-          `Bearer ${token}`,
-      },
-    }
-  );
-
-  setStatus(
-    "Finalizing summary..."
-  );
-
+  setStatus("Finalizing summary...");
   setProgress(80);
 
-  // FETCH UPDATED DATA
-
-  const updatedResponse =
-    await axios.get(
-
-      "http://localhost:5000/api/history",
-
-      {
-        headers: {
-
-          Authorization:
-            `Bearer ${token}`,
-        },
-      }
-    );
-
- 
-  selectedFile =
-
-    updatedResponse.data.find(
-      (item) =>
-        item._id === id
-    );
+  selectedFile = {
+    ...selectedFile,
+    summary: summaryResponse.data.summary,
+  };
 }
 
-
-        console.log(selectedFile);
 
         if (selectedFile) {
 
@@ -399,7 +329,7 @@ setStatus(
 
       } catch (error) {
 
-        console.log(error);
+        toast.error(error.response?.data?.message || "Failed to generate summary");
 
         setLoading(false);
       }

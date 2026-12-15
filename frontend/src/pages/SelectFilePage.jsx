@@ -3,7 +3,8 @@ import {
   useState,
 } from "react";
 
-import axios from "axios";
+import API from "../services/api";
+import { toast } from "react-toastify";
 
 import {
   useNavigate,
@@ -28,32 +29,15 @@ function SelectFilePage() {
 
         try {
 
-          const token =
-            localStorage.getItem(
-              "token"
-            );
-
-          const response =
-            await axios.get(
-
-              "http://localhost:5000/api/history",
-
-              {
-                headers: {
-
-                  Authorization:
-                    `Bearer ${token}`,
-                },
-              }
-            );
+          const response = await API.get("/history");
 
           setFiles(
             response.data
           );
 
-        } catch (error) {
+        } catch {
 
-          console.log(error);
+          toast.error("Failed to load files");
         }
       };
 
