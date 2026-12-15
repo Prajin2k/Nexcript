@@ -1,8 +1,15 @@
 import jwt from "jsonwebtoken";
+import { env } from "../config/env.js";
 
-const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
-    expiresIn: "30d",
+const generateToken = (payloadOrId) => {
+  const payload =
+    typeof payloadOrId === "object" && payloadOrId !== null
+      ? payloadOrId
+      : { id: payloadOrId };
+
+  return jwt.sign(payload, env.JWT_SECRET, {
+    algorithm: "HS256",
+    expiresIn: "7d",
   });
 };
 

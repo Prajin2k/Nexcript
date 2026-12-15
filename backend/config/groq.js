@@ -1,22 +1,38 @@
-import dotenv from "dotenv";
-
-dotenv.config();
-
 import OpenAI from "openai";
+import { env } from "./env.js";
 
-if (!process.env.GROQ_API_KEY) {
+export const DEFAULT_AI_MODEL = "openai/gpt-oss-120b";
 
-  throw new Error(
-    "GROQ_API_KEY is missing"
-  );
-}
+let cachedClient = null;
 
-const client = new OpenAI({
+/**
+ * Lazily creates and caches the Groq OpenAI-compatible client.
+ * Avoids ESM import-order issues with dotenv.
+ */
+export const getGroqClient = () => {
+  if (cachedClient) return cachedClient;
 
-  apiKey: process.env.GROQ_API_KEY,
+  if (!env.GROQ_API_KEY) {
+    throw new Error("GROQ_API_KEY is missing");
+  }
 
-  baseURL:
-    "https://api.groq.com/openai/v1",
-});
+  cachedClient = new OpenAI({
+    apiKey: env.GROQ_API_KEY,
+    baseURL: "https://api.groq.com/openai/v1",
+    timeout: 30000,
+    maxRetries: 0, // Managed explicitly by withRetryAndTimeout
+  });
 
-export default client;
+  return cachedClient;
+};
+
+// Backwards-compatible default proxy export so existing imports continue to work safely
+const clientProxy = {
+  chat: {
+    completions: {
+      create: (...args) => getGroqClient().chat.completions.create(...args),
+    },
+  },
+};
+
+export default clientProxy;

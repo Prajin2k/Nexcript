@@ -1,147 +1,197 @@
+import path from "path";
 import Upload from "../models/Upload.js";
-import axios from "axios";
+import { env } from "../config/env.js";
+import { extractPDFText } from "../services/pdfService.js";
+import { extractImageText } from "../services/ocrService.js";
 import {
-  extractPDFText,
-} from "../services/pdfService.js";
-
+  uploadFileToStorage,
+  fileExistsInStorage,
+  openFileReadStream,
+  deleteFileFromStorage,
+} from "../services/storageService.js";
 import {
-  extractImageText,
-} from "../services/ocrService.js";
+  detectFileTypeBySignature,
+  safeUnlink,
+} from "../utils/fileValidation.js";
+import { normalizeUploadPath } from "../utils/safePath.js";
+import { findOwnedUpload } from "../utils/authz.js";
 
-export const uploadPDF = async (
-  req,
-  res
-) => {
+const CONTENT_TYPES = {
+  ".pdf": "application/pdf",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+};
+
+export const uploadPDF = async (req, res) => {
+  const file = req.file;
+
+  if (!file) {
+    return res.status(400).json({
+      message: "Please select a PDF or image file to upload.",
+    });
+  }
+
+  let storedObject = null;
 
   try {
+    // Verify actual file signature (magic bytes), not just client-supplied MIME header
+    const detectedType = detectFileTypeBySignature(file.path);
 
-    const file = req.file;
-    if (
-  file.size >
-  50 * 1024 * 1024
-) {
-
-  return res.status(400).json({
-
-    message:
-      "PDF size must be below 50MB",
-  });
-}
-    let extractedText = "";
-
-    let fileType = "";
-
-    // PDF
-    if (
-      file.mimetype === "application/pdf"
-    ) {
-
-      fileType = "pdf";
-
-      extractedText =
-        await extractPDFText(file.path);
-    }
-
-    // IMAGE
-    else if (
-      file.mimetype.startsWith("image/")
-    ) {
-
-      fileType = "image";
-
-      extractedText =
-        await extractImageText(file.path);
-    }
-
-    else {
-
+    if (!detectedType) {
+      safeUnlink(file.path);
       return res.status(400).json({
         message:
-          "Only PDF or Images allowed",
+          "Invalid or unsupported file signature. Only valid PDF, PNG, JPG, and JPEG files are allowed.",
       });
     }
 
+    let extractedText = "";
+
+    if (detectedType === "pdf") {
+      extractedText = await extractPDFText(file.path);
+    } else if (detectedType === "image") {
+      extractedText = await extractImageText(file.path);
+    }
+
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    const contentType = CONTENT_TYPES[ext] || file.mimetype || "application/octet-stream";
+
+    if (env.STORAGE_BACKEND === "gridfs") {
+      storedObject = await uploadFileToStorage({
+        localPath: file.path,
+        filename: String(file.originalname || "Untitled").slice(0, 255),
+        contentType,
+        metadata: {
+          userId: String(req.user._id),
+          fileType: detectedType,
+        },
+      });
+      // Remove temporary local file once persisted in GridFS
+      safeUnlink(file.path);
+    } else {
+      storedObject = {
+        storageBackend: "local",
+        storageId: null,
+        fileUrl: normalizeUploadPath(file.path),
+        sizeBytes: file.size || null,
+      };
+    }
+
     const upload = await Upload.create({
-
-      title: file.originalname,
-
-      fileUrl: file.path,
-
+      title: String(file.originalname || "Untitled").slice(0, 255),
+      fileUrl: storedObject.fileUrl,
+      storageBackend: storedObject.storageBackend,
+      storageId: storedObject.storageId,
+      mimeType: contentType,
+      sizeBytes: storedObject.sizeBytes,
       extractedText,
-
-      fileType,
+      fileType: detectedType,
       user: req.user._id,
     });
-    
-try {
 
-  await axios.post(
+    const responseMessage = extractedText
+      ? "File Uploaded Successfully"
+      : detectedType === "pdf"
+        ? "File uploaded, but no selectable text was found (this may be a scanned/image-based PDF)."
+        : "Image uploaded, but no readable text was detected.";
 
-    "https://hook.eu1.make.com/se5xh56bllkdoi2n6chljycvwky4cwhp",
-
-    {
-
-      fileId: upload._id,
-
-      title: upload.title,
-
-      extractedText:
-        upload.extractedText,
-      email: req.user.email,
-    }
-  );
-
-} catch (webhookError) {
-
-  console.log(
-    "Webhook Error:",
-    webhookError.message
-  );
-}
-    res.status(201).json({
-
-      message:
-        "File Uploaded Successfully",
-
+    return res.status(201).json({
+      message: responseMessage,
       upload,
+      warning: extractedText ? undefined : responseMessage,
     });
-
   } catch (error) {
+    // Clean up local temp file
+    safeUnlink(file.path);
 
-    res.status(500).json({
-      message: error.message,
+    // Clean up orphaned GridFS object if DB write failed
+    if (storedObject && storedObject.storageBackend === "gridfs") {
+      await deleteFileFromStorage(storedObject).catch(() => {});
+    }
+
+    const statusCode = error.statusCode || 500;
+    const message =
+      statusCode >= 500 ? "Failed to process uploaded file." : error.message;
+
+    return res.status(statusCode).json({ message });
+  }
+};
+
+export const saveNotes = async (req, res) => {
+  try {
+    const { fileId, aiNotes } = req.body || {};
+
+    if (typeof aiNotes !== "string") {
+      return res.status(400).json({
+        message: "Notes must be a valid string.",
+      });
+    }
+
+    if (aiNotes.length > 50000) {
+      return res.status(400).json({
+        message: "Notes exceed maximum allowed length.",
+      });
+    }
+
+    const upload = await findOwnedUpload(fileId, req.user._id, res);
+    if (!upload) return;
+
+    upload.aiNotes = aiNotes;
+    await upload.save();
+
+    return res.status(200).json({
+      message: "Notes Saved",
+    });
+  } catch {
+    return res.status(500).json({
+      message: "Failed to save notes.",
     });
   }
 };
-export const saveNotes =
-  async (req, res) => {
 
+export const serveUploadedFile = async (req, res) => {
   try {
+    const { id } = req.params;
+    const isDownload = req.query.download === "1";
 
-    const {
-      fileId,
-      aiNotes,
-    } = req.body;
+    const upload = await findOwnedUpload(id, req.user._id, res);
+    if (!upload) return;
 
-    await Upload.findByIdAndUpdate(
+    const exists = await fileExistsInStorage(upload);
+    if (!exists) {
+      return res.status(404).json({
+        message: "Stored file could not be found.",
+      });
+    }
 
-      fileId,
+    const ext = path.extname(upload.title || upload.fileUrl || "").toLowerCase();
+    const contentType =
+      upload.mimeType || CONTENT_TYPES[ext] || "application/octet-stream";
+    const safeFilename = path
+      .basename(upload.title || `document${ext}`)
+      .replace(/["\r\n]/g, "_");
 
-      {
-        aiNotes,
-      }
+    res.setHeader("Content-Type", contentType);
+    res.setHeader(
+      "Content-Disposition",
+      `${isDownload ? "attachment" : "inline"}; filename="${safeFilename}"`
     );
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, max-age=300");
 
-    res.status(200).json({
-      message:
-        "Notes Saved",
+    const stream = openFileReadStream(upload);
+    stream.on("error", () => {
+      if (!res.headersSent) {
+        res.status(500).json({ message: "Failed to read file." });
+      } else {
+        res.destroy();
+      }
     });
-
-  } catch (error) {
-
-    res.status(500).json({
-      message:
-        error.message,
+    stream.pipe(res);
+  } catch {
+    return res.status(500).json({
+      message: "Failed to retrieve document.",
     });
   }
 };

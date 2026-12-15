@@ -1,16 +1,10 @@
 import express from "express";
-
-import {
-  generateQuiz,
-} from "../controllers/quizController.js";
+import { protect } from "../middleware/authMiddleware.js";
+import { generateQuiz } from "../controllers/quizController.js";
 
 const router = express.Router();
 
-
 // GENERATE QUIZ
-router.get(
-  "/:id",
-  generateQuiz
-);
+router.get("/:id", protect, generateQuiz);
 
 export default router;

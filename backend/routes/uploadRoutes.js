@@ -1,26 +1,21 @@
 import express from "express";
-import { protect,} from "../middleware/authMiddleware.js";
+import { protect } from "../middleware/authMiddleware.js";
 import upload from "../middleware/uploadMiddleware.js";
 import {
   saveNotes,
-} from "../controllers/uploadController.js";
-import {
   uploadPDF,
+  serveUploadedFile,
 } from "../controllers/uploadController.js";
 
 const router = express.Router();
 
+// PDF / IMAGE UPLOAD
+router.post("/pdf", protect, upload.single("pdf"), uploadPDF);
 
-// PDF UPLOAD
-router.post(
-    "/pdf",
-    protect,
-  upload.single("pdf"),
-  uploadPDF
-);
-router.post(
-  "/save-notes",
-  saveNotes
-);
+// AUTHENTICATED DOCUMENT PREVIEW / DOWNLOAD (?download=1 for attachment)
+router.get("/file/:id", protect, serveUploadedFile);
+
+// SAVE NOTES
+router.post("/save-notes", protect, saveNotes);
 
 export default router;

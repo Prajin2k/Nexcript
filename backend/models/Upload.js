@@ -1,78 +1,83 @@
 import mongoose from "mongoose";
 
 const uploadSchema = new mongoose.Schema(
-
   {
     title: {
-
       type: String,
-
       required: true,
-
       trim: true,
+      maxlength: 255,
     },
 
     fileUrl: {
-
       type: String,
-
       required: true,
     },
 
-    extractedText: {
-
+    storageBackend: {
       type: String,
+      enum: ["local", "gridfs"],
+      default: "local",
+    },
 
+    storageId: {
+      type: String,
+      default: null,
+    },
+
+    mimeType: {
+      type: String,
+      default: null,
+    },
+
+    sizeBytes: {
+      type: Number,
+      default: null,
+    },
+
+    extractedText: {
+      type: String,
       default: "",
     },
+
     aiNotes: {
-  type: String,
-  default: "",
-},
-    fileType: {
-
       type: String,
+      default: "",
+    },
 
+    fileType: {
+      type: String,
       enum: ["pdf", "image"],
-
       required: true,
     },
 
     summary: {
-
       type: String,
-
       default: "",
     },
+
     flashcards: [
+      {
+        question: { type: String, required: true },
+        answer: { type: String, required: true },
+      },
+    ],
 
-  {
-
-    question: String,
-
-    answer: String,
-
-  },
-],
     user: {
-
-  type:
-    mongoose.Schema.Types.ObjectId,
-
-  ref: "User",
-
-  required: true,
-},
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
   },
-
   {
     timestamps: true,
   }
 );
 
-const Upload = mongoose.model(
-  "Upload",
-  uploadSchema
-);
+// Compound index for fast per-user listing sorted by newest first
+uploadSchema.index({ user: 1, createdAt: -1 });
+
+const Upload = mongoose.model("Upload", uploadSchema);
 
 export default Upload;

@@ -1,19 +1,9 @@
-import express
-from "express";
+import express from "express";
+import { protect } from "../middleware/authMiddleware.js";
+import { translateText } from "../controllers/translationController.js";
 
-import {
-  translateText,
-}
-from "../controllers/translationController.js";
+const router = express.Router();
 
-const router =
-  express.Router();
-
-router.post(
-
-  "/translate",
-
-  translateText
-);
+router.post("/translate", protect, translateText);
 
 export default router;

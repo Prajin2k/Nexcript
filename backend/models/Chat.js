@@ -1,48 +1,37 @@
 import mongoose from "mongoose";
 
-const messageSchema =
-  new mongoose.Schema({
+const messageSchema = new mongoose.Schema({
+  sender: {
+    type: String,
+    enum: ["user", "ai"],
+    required: true,
+  },
 
-    sender: {
-      type: String,
+  text: {
+    type: String,
+    required: true,
+    maxlength: 20000,
+  },
+});
 
-      enum: ["user", "ai"],
-
+const chatSchema = new mongoose.Schema(
+  {
+    fileId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Upload",
       required: true,
+      index: true,
     },
 
-    text: {
-      type: String,
-
-      required: true,
-    },
-  });
-
-const chatSchema =
-  new mongoose.Schema(
-
-    {
-      fileId: {
-
-        type:
-          mongoose.Schema.Types.ObjectId,
-
-        ref: "Upload",
-
-        required: true,
-      },
-
-      messages: [messageSchema],
-    },
-
-    {
-      timestamps: true,
-    }
-  );
-
-const Chat = mongoose.model(
-  "Chat",
-  chatSchema
+    messages: [messageSchema],
+  },
+  {
+    timestamps: true,
+    autoIndex: false, // Prevent unintended automatic index mutations in production
+  }
 );
+
+// Verified 0 duplicates in main DB. Apply unique index explicitly via approved migration command.
+const Chat = mongoose.model("Chat", chatSchema);
 
 export default Chat;

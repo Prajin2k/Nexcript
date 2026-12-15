@@ -1,84 +1,50 @@
 import jwt from "jsonwebtoken";
-
 import User from "../models/User.js";
+import { env } from "../config/env.js";
 
-export const protect = async (
-  req,
-  res,
-  next
-) => {
+export const protect = async (req, res, next) => {
+  const authHeader = req.headers.authorization;
 
-  let token;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({
+      message: "Not authorized: missing token.",
+    });
+  }
 
-  if (
+  const token = authHeader.slice(7).trim();
+  if (!token) {
+    return res.status(401).json({
+      message: "Not authorized: empty token.",
+    });
+  }
 
-    req.headers.authorization &&
+  try {
+    const decoded = jwt.verify(token, env.JWT_SECRET, {
+      algorithms: ["HS256"],
+    });
 
-    req.headers.authorization.startsWith(
-      "Bearer"
-    )
-  ) {
-
-    try {
-
-      token =
-        req.headers.authorization.split(
-          " "
-        )[1];
-
-      console.log(
-        "TOKEN:",
-        token
-      );
-
-      const decoded =
-        jwt.verify(
-
-          token,
-
-          process.env.JWT_SECRET
-        );
-
-      console.log(
-        "DECODED:",
-        decoded
-      );
-
-      req.user =
-        await User.findById(
-          decoded.id
-        ).select("-password");
-
-      console.log(
-        "REQ USER:",
-        req.user
-      );
-
-      if (!req.user) {
-
-        return res.status(401).json({
-          message:
-            "User not found",
-        });
-      }
-
-      next();
-
-    } catch (error) {
-
-      console.log(error);
-
+    if (!decoded || !decoded.id) {
       return res.status(401).json({
-        message:
-          "Not authorized",
+        message: "Not authorized: invalid token payload.",
       });
     }
 
-  } else {
+    const user = await User.findById(decoded.id).select("-password");
 
-    return res.status(401).json({
-      message:
-        "No token",
-    });
+    if (!user) {
+      return res.status(401).json({
+        message: "Not authorized: user not found.",
+      });
+    }
+
+    req.user = user;
+    next();
+  } catch (error) {
+    const message =
+      error.name === "TokenExpiredError"
+        ? "Session expired. Please login again."
+        : "Not authorized: invalid token.";
+
+    return res.status(401).json({ message });
   }
 };

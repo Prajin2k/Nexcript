@@ -1,108 +1,209 @@
 import express from "express";
-import dotenv from "dotenv";
 import cors from "cors";
-import uploadRoutes from "./routes/uploadRoutes.js";
+import helmet from "helmet";
+import morgan from "morgan";
+import rateLimit from "express-rate-limit";
+import mongoose from "mongoose";
+import path from "path";
+import { fileURLToPath } from "url";
+
+import { env, validateEnv } from "./config/env.js";
 import connectDB from "./config/db.js";
+import { terminateActiveOCRWorkers } from "./services/ocrService.js";
+import uploadRoutes from "./routes/uploadRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 import quizRoutes from "./routes/quizRoutes.js";
 import chatRoutes from "./routes/chatRoutes.js";
 import historyRoutes from "./routes/historyRoutes.js";
-import helmet from "helmet";
-import morgan from "morgan";
-import rateLimit from "express-rate-limit";
-import path from "path";
-import flashcardRoutes
-  from "./routes/flashcardRoutes.js";
-import quizResultRoutes
-  from "./routes/quizResultRoutes.js";
-  import translationRoutes
-from "./routes/translationRoutes.js";
-import quizAutomationRoutes
-from "./routes/quizAutomationRoutes.js";
+import flashcardRoutes from "./routes/flashcardRoutes.js";
+import quizResultRoutes from "./routes/quizResultRoutes.js";
+import translationRoutes from "./routes/translationRoutes.js";
+import quizAutomationRoutes from "./routes/quizAutomationRoutes.js";
 import errorHandler from "./middleware/errorMiddleware.js";
-dotenv.config();
 
-connectDB();
+export const createApp = () => {
+  const app = express();
 
-const app = express();
+  // Configurable reverse proxy hops (Render/Railway/Vercel)
+  app.set("trust proxy", env.TRUST_PROXY);
 
-app.use(
-  helmet({
+  // Security headers
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        useDefaults: true,
+        directives: {
+          "default-src": ["'none'"],
+        },
+      },
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+      crossOriginEmbedderPolicy: false,
+    })
+  );
 
-    contentSecurityPolicy: false,
+  if (env.NODE_ENV !== "test") {
+    app.use(morgan(env.NODE_ENV === "production" ? "short" : "combined"));
+  }
 
-    crossOriginEmbedderPolicy: false,
+  // CORS allowlist: allow localhost only outside production
+  const devOrigins =
+    env.NODE_ENV === "production"
+      ? []
+      : [
+          "http://localhost:5173",
+          "http://localhost:4173",
+          "http://127.0.0.1:5173",
+        ];
 
-    crossOriginResourcePolicy: false,
-  })
-);
-app.use(morgan("combined"));
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // limit each IP to 100 requests per windowMs
-   message: "Too many requests from this IP",
-});
-app.use(limiter);
+  const allowedOrigins = [
+    ...devOrigins,
+    ...env.FRONTEND_URL.split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+  ];
 
-// Middleware
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        if (!origin) return callback(null, true);
+        if (allowedOrigins.includes(origin)) {
+          return callback(null, true);
+        }
+        const err = new Error("Origin not allowed by CORS policy.");
+        err.statusCode = 403;
+        return callback(err, false);
+      },
+      credentials: true,
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization"],
+    })
+  );
 
-app.use(cors());
-
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use("/api/quiz", quizRoutes);
-app.use(
-
-  "/api/quiz-results",
-
-  quizResultRoutes
-);
-app.use(
-
-  "/api/quiz-automation",
-
-  quizAutomationRoutes
-);
-app.use(
-  "/api/ai",
-  translationRoutes
-);
-app.use("/api/chat", chatRoutes);
-app.use("/api/history", historyRoutes);
-app.use("/api/flashcards", flashcardRoutes);
-app.use(
-  "/uploads",
-
-  express.static("uploads", {
-
-    setHeaders: (res, filePath) => {
-
-      if (filePath.endsWith(".pdf")) {
-
-        res.setHeader(
-          "Content-Type",
-          "application/pdf"
-        );
-
-        res.setHeader(
-          "Content-Disposition",
-          "inline"
-        );
-      }
+  // Rate limiters
+  const globalLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 150,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      message: "Too many requests from this IP. Please try again later.",
     },
-  })
-);
+  });
 
-// Routes
+  const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 25,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      message: "Too many authentication attempts. Please try again later.",
+    },
+  });
 
-app.use("/api/auth", authRoutes);
-app.use("/api/upload", uploadRoutes);
-app.use("/api/ai", aiRoutes);
-// Server
+  const aiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 40,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      message: "Too many AI requests. Please wait before trying again.",
+    },
+  });
 
-const PORT = process.env.PORT || 5000;
-app.use(errorHandler);
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+  const uploadLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      message: "Too many file uploads. Please wait before trying again.",
+    },
+  });
+
+  app.use(globalLimiter);
+
+  // Body parsing with size limits
+  app.use(express.json({ limit: "2mb" }));
+  app.use(express.urlencoded({ extended: true, limit: "2mb" }));
+
+  // Liveness & readiness health checks (never expose secrets)
+  app.get("/api/health", (req, res) => {
+    res.status(200).json({ status: "ok" });
+  });
+
+  app.get("/api/ready", (req, res) => {
+    const dbReady = mongoose.connection.readyState === 1;
+    res.status(dbReady ? 200 : 503).json({
+      status: dbReady ? "ready" : "not_ready",
+      database: dbReady ? "connected" : "disconnected",
+    });
+  });
+
+  // Routes (unauthenticated /uploads static serving removed)
+  app.use("/api/auth", authLimiter, authRoutes);
+  app.use("/api/upload", uploadLimiter, uploadRoutes);
+  app.use("/api/ai", aiLimiter, aiRoutes);
+  app.use("/api/ai", aiLimiter, translationRoutes);
+  app.use("/api/quiz", aiLimiter, quizRoutes);
+  app.use("/api/quiz-results", quizResultRoutes);
+  app.use("/api/quiz-automation", quizAutomationRoutes);
+  app.use("/api/chat", aiLimiter, chatRoutes);
+  app.use("/api/history", historyRoutes);
+  app.use("/api/flashcards", aiLimiter, flashcardRoutes);
+
+  // 404 handler for unknown routes
+  app.use((req, res) => {
+    res.status(404).json({ message: "Route not found." });
+  });
+
+  // Centralized error handler
+  app.use(errorHandler);
+
+  return app;
+};
+
+const app = createApp();
+
+// Start server only when executed directly (allows importing app in tests)
+const __filename = fileURLToPath(import.meta.url);
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  validateEnv();
+  connectDB();
+
+  const PORT = env.PORT;
+  const server = app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Server running on port ${PORT} (${env.NODE_ENV})`);
+  });
+
+  const gracefulShutdown = async (signal) => {
+    console.log(`Received ${signal}. Shutting down gracefully...`);
+    server.close(async () => {
+      try {
+        await terminateActiveOCRWorkers();
+        if (mongoose.connection.readyState !== 0) {
+          await mongoose.connection.close();
+        }
+        process.exit(0);
+      } catch (err) {
+        console.error("Shutdown error:", err.message);
+        process.exit(1);
+      }
+    });
+
+    // Force exit after 15s if connections hang
+    setTimeout(() => process.exit(1), 15000).unref();
+  };
+
+  process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+  process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+  process.on("unhandledRejection", (reason) => {
+    console.error("Unhandled Rejection:", reason?.message || reason);
+  });
+  process.on("uncaughtException", (err) => {
+    console.error("Uncaught Exception:", err.message);
+    gracefulShutdown("uncaughtException");
+  });
+}
+
+export default app;

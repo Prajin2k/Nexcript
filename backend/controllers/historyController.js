@@ -1,78 +1,62 @@
 import Upload from "../models/Upload.js";
-import fs from "fs";
-// GET ALL FILES
+import Chat from "../models/Chat.js";
+import QuizResult from "../models/QuizResult.js";
+import { findOwnedUpload } from "../utils/authz.js";
+import { deleteFileFromStorage } from "../services/storageService.js";
 
-export const getUploads = async (
-  req,
-  res
-) => {
-
+// GET ALL FILES (scoped to authenticated user)
+export const getUploads = async (req, res) => {
   try {
+    const pageRaw = Number.parseInt(req.query.page, 10);
+    const limitRaw = Number.parseInt(req.query.limit, 10);
 
-    const uploads =
-  await Upload.find({
+    const query = Upload.find({ user: req.user._id })
+      .select("-extractedText") // Avoid transferring huge extractedText blobs on list view
+      .sort({ createdAt: -1 });
 
-    user: req.user._id,
+    // Backward-compatible optional pagination: only paginate when caller requests it
+    if (Number.isInteger(pageRaw) && pageRaw > 0) {
+      const limit =
+        Number.isInteger(limitRaw) && limitRaw > 0 && limitRaw <= 100
+          ? limitRaw
+          : 20;
+      query.skip((pageRaw - 1) * limit).limit(limit);
+    }
 
-  }).sort({
+    const uploads = await query;
 
-    createdAt: -1,
-  });
-
-    res.status(200).json(
-      uploads
-    );
-
+    return res.status(200).json(uploads);
   } catch (error) {
-
-    res.status(500).json({
-      message: error.message,
+    return res.status(500).json({
+      message: "Failed to fetch uploaded files.",
     });
   }
 };
-// DELETE FILE
 
-export const deleteUpload = async (
-  req,
-  res
-) => {
-
+// DELETE FILE (ownership enforced, cleans up physical file + related Chat & QuizResult docs)
+export const deleteUpload = async (req, res) => {
   try {
-
     const { id } = req.params;
 
-    const upload =
-      await Upload.findById(id);
+    const upload = await findOwnedUpload(id, req.user._id, res);
+    if (!upload) return;
 
-    if (!upload) {
+    // Delete physical file from GridFS or legacy local storage
+    await deleteFileFromStorage(upload);
 
-      return res.status(404).json({
-        message: "File not found",
-      });
-    }
+    // Remove associated Chat and QuizResult records
+    await Promise.all([
+      Chat.deleteMany({ fileId: upload._id }),
+      QuizResult.deleteMany({ file: upload._id, user: req.user._id }),
+      Upload.deleteOne({ _id: upload._id, user: req.user._id }),
+    ]);
 
-    // DELETE PHYSICAL FILE
-
-    if (
-      fs.existsSync(upload.fileUrl)
-    ) {
-
-      fs.unlinkSync(upload.fileUrl);
-    }
-
-    // DELETE DATABASE RECORD
-
-    await Upload.findByIdAndDelete(id);
-
-    res.status(200).json({
-      message:
-        "File deleted successfully",
+    return res.status(200).json({
+      message: "File deleted successfully",
     });
-
   } catch (error) {
-
-    res.status(500).json({
-      message: error.message,
+    return res.status(500).json({
+      message: "Failed to delete file.",
     });
   }
 };

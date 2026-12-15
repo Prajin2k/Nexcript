@@ -1,43 +1,47 @@
-import mongoose
-from "mongoose";
+import mongoose from "mongoose";
 
-const quizResultSchema =
-  new mongoose.Schema(
-
-    {
-
-      user: {
-
-        type:
-          mongoose.Schema.Types.ObjectId,
-
-        ref: "User",
-      },
-
-      file: {
-
-        type:
-          mongoose.Schema.Types.ObjectId,
-
-        ref: "Upload",
-      },
-
-      score: Number,
-
-      total: Number,
-
-      percentage: Number,
+const quizResultSchema = new mongoose.Schema(
+  {
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
     },
 
-    {
-      timestamps: true,
-    }
-  );
+    file: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Upload",
+      required: true,
+      index: true,
+    },
 
-const QuizResult =
-  mongoose.model(
-    "QuizResult",
-    quizResultSchema
-  );
+    score: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+
+    total: {
+      type: Number,
+      required: true,
+      min: 1,
+    },
+
+    percentage: {
+      type: Number,
+      required: true,
+      min: 0,
+      max: 100,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+quizResultSchema.index({ user: 1, file: 1, createdAt: -1 });
+
+const QuizResult = mongoose.model("QuizResult", quizResultSchema);
 
 export default QuizResult;
