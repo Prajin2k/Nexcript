@@ -82,24 +82,27 @@ export default function Login() {
               <FaBrain />
             </div>
 
-            <h1 className="brand-heading text-white mb-4">
-              AI Research <br />
-              <span>Assistant</span>
+            <h1 className="brand-heading text-white mb-3">
+              Nexcript
             </h1>
+            <p className="text-info fw-semibold mb-3">
+              Beyond reading. Into understanding.
+            </p>
 
             <p className="brand-text fs-5">
-              Upload study materials, generate summaries,
-              quizzes, flashcards and learn smarter with AI.
+              AI Research and Document Intelligence Assistant — upload study
+              materials, generate summaries, quizzes, flashcards and learn
+              smarter with AI.
             </p>
 
             <div className="glass-card p-4 mt-5 w-75">
 
               <h2 className="text-info fw-bold">
-                AI Powered
+                Nexcript AI
               </h2>
 
               <p className="text-light mb-0">
-                Your intelligent learning companion.
+                Your intelligent document companion.
               </p>
 
             </div>

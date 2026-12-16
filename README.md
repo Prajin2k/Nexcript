@@ -1,4 +1,6 @@
-# AI Research Assistant
+# Nexcript — AI Research and Document Intelligence Assistant
+
+> **Beyond reading. Into understanding.**
 
 A full-stack document intelligence and study platform built with React, Vite, Express 5, MongoDB (Atlas + GridFS), `pdfjs-dist`, `tesseract.js` OCR, and Groq (`openai/gpt-oss-120b`).
 
@@ -11,7 +13,7 @@ A full-stack document intelligence and study platform built with React, Vite, Ex
 
 ## Overview
 
-AI Research Assistant simplifies research and study workflows. Authenticated users can upload PDFs or images, extract text via PDF.js or Tesseract OCR, generate cached AI summaries (with multi-language translation and PDF export), create difficulty-tuned MCQ quizzes, study with AI flashcards, and chat directly with their uploaded documents.
+Nexcript simplifies research and study workflows. Authenticated users can upload PDFs or images, extract text via PDF.js or Tesseract OCR, generate cached AI summaries (with multi-language translation and PDF export), create difficulty-tuned MCQ quizzes, study with AI flashcards, and chat directly with their uploaded documents.
 
 ---
 

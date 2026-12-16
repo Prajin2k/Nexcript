@@ -76,14 +76,16 @@ export default function Register() {
               <FaBrain />
             </div>
 
-            <h1 className="brand-heading text-white mb-4">
-              AI Research <br />
-              <span>Assistant</span>
+            <h1 className="brand-heading text-white mb-3">
+              Nexcript
             </h1>
+            <p className="text-info fw-semibold mb-3">
+              Beyond reading. Into understanding.
+            </p>
 
             <p className="brand-text fs-5">
-              Create notes, summaries, quizzes,
-              flashcards and revise smarter.
+              AI Research and Document Intelligence Assistant — create notes,
+              summaries, quizzes, flashcards and revise smarter.
             </p>
 
             <div className="glass-card p-4 mt-5 w-75">
@@ -93,7 +95,7 @@ export default function Register() {
               </h2>
 
               <p className="text-light mb-0">
-                AI helps you understand concepts quickly.
+                Nexcript helps you understand concepts quickly.
               </p>
 
             </div>
