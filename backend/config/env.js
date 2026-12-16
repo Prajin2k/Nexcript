@@ -44,7 +44,7 @@ export const env = {
   },
   get MAX_IMAGE_PIXELS() {
     const val = Number.parseInt(process.env.MAX_IMAGE_PIXELS, 10);
-    return Number.isInteger(val) && val > 0 ? val : 25_000_000;
+    return Number.isInteger(val) && val > 0 ? val : 12_000_000;
   },
   get TRUST_PROXY() {
     const val = Number.parseInt(process.env.TRUST_PROXY, 10);
