@@ -261,7 +261,14 @@ test.describe("Nexcript Production Build E2E Regression Suite", () => {
     // Mobile responsiveness check
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(`${baseUrl}/dashboard`);
-    await expect(page.getByText("AI Research Assistant").first()).toBeVisible();
+    await expect(page.getByText("Nexcript").first()).toBeVisible();
+
+    // Light & Dark Theme Toggle check
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.getByRole("button", { name: "Toggle theme" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await page.getByRole("button", { name: "Toggle theme" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
     // Logout
     await page.getByRole("button", { name: "Logout" }).click();
