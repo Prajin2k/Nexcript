@@ -1,27 +1,25 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 const ThemeContext = createContext();
 
 export const ThemeProvider = ({ children }) => {
   const [darkMode, setDarkMode] = useState(() => {
     const stored = localStorage.getItem("darkMode");
-    // Default to dark mode to match the dark-slate UI across all pages
     return stored === null ? true : stored === "true";
   });
 
   useEffect(() => {
     localStorage.setItem("darkMode", String(darkMode));
-    document.body.style.background = "#0f172a";
-    document.body.style.color = "#ffffff";
+    const theme = darkMode ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", theme);
+    document.body.style.background = "var(--nx-bg)";
+    document.body.style.color = "var(--nx-text)";
   }, [darkMode]);
 
+  const toggleTheme = () => setDarkMode((prev) => !prev);
+
   return (
-    <ThemeContext.Provider value={{ darkMode, setDarkMode }}>
+    <ThemeContext.Provider value={{ darkMode, setDarkMode, toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   );

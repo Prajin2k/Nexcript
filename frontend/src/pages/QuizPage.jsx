@@ -131,22 +131,13 @@ setQuizStarted] =
 
     <div className="container py-4">
 <button
-  className="btn mb-4"
+  className="btn mb-4 back-btn nx-back-btn"
 
   onClick={() =>
     navigate(-1)
   }
 
   style={{
-
-    background:
-      "#1e293b",
-
-    color: "white",
-
-    border:
-      "1px solid rgba(255,255,255,0.12)",
-
     borderRadius: "10px",
 
     padding: "10px 18px",
@@ -158,7 +149,7 @@ setQuizStarted] =
   ← Back
 
 </button>
-      <h2 className="fw-bold mb-4">
+      <h2 className="fw-bold mb-4" style={{ color: "var(--nx-text)" }}>
 
         AI Quiz
 
@@ -171,11 +162,7 @@ setQuizStarted] =
       {!quizStarted ? (
 
   <div
-    className="p-5 rounded text-center"
-    style={{
-      background: "#1e293b",
-      color: "white",
-    }}
+    className="p-5 rounded text-center nx-card"
   >
 
     <h3 className="mb-4">
@@ -237,16 +224,7 @@ setQuizStarted] =
     !showResult && (
 
       <div
-        className="p-4 rounded"
-        style={{
-
-          background: "#1e293b",
-
-          border:
-            "1px solid rgba(255,255,255,0.12)",
-
-          color: "white",
-        }}
+        className="p-4 rounded nx-card"
       >
 
         <h3 className="mb-4">

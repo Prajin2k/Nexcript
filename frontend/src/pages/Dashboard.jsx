@@ -88,21 +88,21 @@ function Dashboard() {
   className="fw-bold"
   style={{
     fontSize: "clamp(2rem,5vw,3.2rem)",
+    color: "var(--nx-text)",
   }}
 >
 
-          AI Research Assistant
+          Nexcript
 
         </h1>
 
         <p
   style={{
-    color: "#d1d5db",
+    color: "var(--nx-muted)",
   }}
 >
 
-  Manage files and interact
-  with AI tools.
+  AI Research and Document Intelligence Assistant — Beyond reading. Into understanding.
 
 </p>
 
@@ -127,16 +127,16 @@ function Dashboard() {
 
   cursor: "pointer",
 
-  background:"rgba(30,41,59,0.95)",
+  background: "var(--nx-card-bg)",
 
   backdropFilter:
     "blur(12px)",
 boxShadow:
-  "0 10px 35px rgba(0,0,0,0.35)",
+  "0 10px 35px rgba(0,0,0,0.18)",
   border:
-   "1px solid rgba(255,255,255,0.12)",
+   "1px solid var(--nx-border)",
 
- color: "white",
+ color: "var(--nx-text)",
 
 
   transition: "0.3s",
@@ -180,7 +180,7 @@ onMouseLeave={(e) => {
                 </h5>
               <p
   style={{
-    color: "#cbd5e1",
+    color: "var(--nx-muted)",
     fontSize: "clamp(0.9rem,2vw,1rem)",
     fontWeight: "500",
     lineHeight: "1.6",
@@ -216,20 +216,19 @@ onMouseLeave={(e) => {
         className="border-0 shadow"
         style={{
 
- background:
-  "rgba(30,41,59,0.95)",
+ background: "var(--nx-card-bg)",
 
 
   backdropFilter:
     "blur(12px)",
 boxShadow:
-  "0 10px 35px rgba(0,0,0,0.35)",
+  "0 10px 35px rgba(0,0,0,0.18)",
   borderRadius: "20px",
 overflow: "hidden",
-  color:"white",    
+  color: "var(--nx-text)",    
 
   border:
-   "1px solid rgba(255,255,255,0.12)",
+   "1px solid var(--nx-border)",
 }}
       >
 
@@ -301,7 +300,7 @@ overflow: "hidden",
                   </h6>
 
                   <small style={{
-  color: "#94a3b8",
+  color: "var(--nx-subtle)",
   fontSize: "1rem",
 }}>
 
@@ -318,12 +317,12 @@ overflow: "hidden",
                   style={{
 
   background:
-    "rgba(15,23,42,0.85)",
+    "var(--nx-card-alt)",
 
-  color: "#38bdf8",
+  color: "#0284c7",
 
   border:
-    "1px solid rgba(56,189,248,0.25)",
+    "1px solid rgba(56,189,248,0.35)",
 
   borderRadius: "12px",
 
@@ -345,10 +344,10 @@ overflow: "hidden",
 onMouseLeave={(e) => {
 
   e.currentTarget.style.background =
-    "rgba(15,23,42,0.85)";
+    "var(--nx-card-alt)";
 
   e.currentTarget.style.color =
-    "#38bdf8";
+    "#0284c7";
 }}
 
                   onClick={() =>

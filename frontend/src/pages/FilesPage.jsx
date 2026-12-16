@@ -1,7 +1,4 @@
 import { useEffect, useState } from "react";
-import {
-  useTheme,
-} from "../context/ThemeContext";
 import API, { fetchAuthenticatedFileBlobUrl } from "../services/api";
 
 function AuthThumbnail({ fileId, title }) {
@@ -62,8 +59,6 @@ import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 
 function FilesPage() {
-  const { darkMode } =
-  useTheme();
 const deleteFile = async (id) => {
 
   const confirmDelete =
@@ -135,22 +130,13 @@ const filteredFiles =
 
     <div className="container-fluid px-lg-4 px-2">
 <button
-  className="btn mb-4"
+  className="btn mb-4 back-btn nx-back-btn"
 
   onClick={() =>
     navigate(-1)
   }
 
   style={{
-
-    background:
-      "#1e293b",
-
-    color: "white",
-
-    border:
-      "1px solid rgba(255,255,255,0.12)",
-
     borderRadius: "10px",
 
     padding: "10px 18px",
@@ -187,9 +173,7 @@ const filteredFiles =
         </h2>
 
         <p style={{
-  color: darkMode
-  ? "#cbd5e1"
-  : "#475569",
+  color: "var(--nx-muted)",
 }}>
 
           View and interact with
@@ -203,7 +187,7 @@ const filteredFiles =
   <input
     type="text"
 
-    className="form-control"
+    className="form-control nx-input"
 
     placeholder="Search files..."
 
@@ -213,15 +197,6 @@ const filteredFiles =
       setSearch(e.target.value)
     }
             style={{
-
-  background:
-    "rgba(255,255,255,0.08)",
-
-  color: "white",
-
-  border:
-    "1px solid rgba(255,255,255,0.08)",
-
               borderRadius: "12px",
   padding: "14px",
 }}
@@ -229,9 +204,7 @@ const filteredFiles =
 
               </div>
               <p style={{
- color: darkMode
-  ? "#cbd5e1"
-  : "#475569",
+ color: "var(--nx-muted)",
 }}>
 
   Total Files:
@@ -257,7 +230,7 @@ const filteredFiles =
             >
 
               <div
-  className="border-0 shadow h-100"
+  className="border-0 shadow h-100 nx-card"
 
   onClick={() =>
     navigate(`/file/${file._id}`)
@@ -272,20 +245,12 @@ position: "relative",
 
 transition:
   "all 0.35s ease",
-  background:
-    "rgba(255,255,255,0.08)",
-
   backdropFilter:
     "blur(12px)",
 
-  border:
-    "1px solid rgba(255,255,255,0.08)",
-
- color: "white",
-
     cursor: "pointer",
   boxShadow:
-  "0 10px 30px rgba(0,0,0,0.25)",
+  "0 10px 30px rgba(0,0,0,0.15)",
 }}
 
   onMouseEnter={(e) => {

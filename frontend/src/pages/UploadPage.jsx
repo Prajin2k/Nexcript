@@ -76,22 +76,13 @@ setTimeout(() => {
 
     <div className="container py-5">
 <button
-  className="btn mb-4 back-btn"
+  className="btn mb-4 back-btn nx-back-btn"
 
   onClick={() =>
     navigate(-1)
   }
 
   style={{
-
-    background:
-      "#1e293b",
-
-    color: "white",
-
-    border:
-      "1px solid rgba(255,255,255,0.12)",
-
     borderRadius: "10px",
 
     padding: "10px 18px",
@@ -104,7 +95,7 @@ setTimeout(() => {
 
 </button>
       <div
-        className="shadow-lg border-0 p-4"
+        className="shadow-lg border-0 p-4 nx-card"
         style={{
 
           maxWidth: "650px",
@@ -113,19 +104,11 @@ setTimeout(() => {
 
           borderRadius: "24px",
 
-          background:
-            "rgba(255,255,255,0.08)",
-
           backdropFilter:
             "blur(14px)",
 
-          border:
-            "1px solid rgba(255,255,255,0.08)",
-
-          color: "white",
-
           boxShadow:
-            "0 8px 30px rgba(0,0,0,0.3)",
+            "0 8px 30px rgba(0,0,0,0.18)",
         }}
       >
 
@@ -144,22 +127,13 @@ setTimeout(() => {
         <input
           type="file"
 
-          className="form-control"
+          className="form-control nx-input"
 
           accept=".pdf,image/*"
 
           onChange={handleFileChange}
 
           style={{
-
-            background:
-              "rgba(255,255,255,0.08)",
-
-            color: "white",
-
-            border:
-              "1px solid rgba(255,255,255,0.1)",
-
             padding: "14px",
 
             borderRadius: "12px",
@@ -208,7 +182,7 @@ setTimeout(() => {
 
             <small
               style={{
-                color: "#cbd5e1",
+                color: "var(--nx-subtle)",
               }}
             >
 
@@ -264,7 +238,7 @@ setTimeout(() => {
             <p
               className="mt-3"
               style={{
-                color: "#cbd5e1",
+                color: "var(--nx-muted)",
               }}
             >
 

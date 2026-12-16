@@ -44,7 +44,7 @@ function FileDetailsPage() {
 
   if (loading) {
     return (
-      <div className="d-flex align-items-center gap-3 py-5 text-white">
+      <div className="d-flex align-items-center gap-3 py-5" style={{ color: "var(--nx-text)" }}>
         <div className="spinner-border text-info" role="status" />
         <span>Loading file details...</span>
       </div>
@@ -53,7 +53,7 @@ function FileDetailsPage() {
 
   if (error || !file) {
     return (
-      <div className="container py-5 text-white text-center">
+      <div className="container py-5 text-center" style={{ color: "var(--nx-text)" }}>
         <h3 className="mb-3">{error || "Document not found"}</h3>
         <button
           type="button"
@@ -71,16 +71,11 @@ function FileDetailsPage() {
     <div className="container py-4">
 
       <button
-        className="btn mb-4"
+        className="btn mb-4 back-btn nx-back-btn"
 
         onClick={() =>
           navigate(-1)
         }
-
-        style={{
-          background: "#1e293b",
-          color: "#f8fafc",
-        }}
       >
 
         ← Back
@@ -88,24 +83,16 @@ function FileDetailsPage() {
       </button>
 
      <div
-  className="p-4 p-md-5"
+  className="p-4 p-md-5 nx-card"
   style={{
 
     borderRadius: "28px",
 
-    background:
-     "linear-gradient(135deg,#0f172a,#111827,#020617)",
-
     backdropFilter:
       "blur(18px)",
 
-    border:
-    "1px solid rgba(56,189,248,0.12)",
-
-    color: "#f8fafc",
-
     boxShadow:
-      "0 20px 60px rgba(0,0,0,0.45)",
+      "0 20px 60px rgba(0,0,0,0.22)",
     minHeight: "85vh",
     overflow: "hidden",
   }}

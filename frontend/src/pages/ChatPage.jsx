@@ -1,22 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 import { toast } from "react-toastify";
-import {
-  FaPaperPlane,
-} from "react-icons/fa";
-import {
-  FaMicrophone,
-} from "react-icons/fa";
-import { useNavigate }
-from "react-router-dom";
+import { FaPaperPlane, FaMicrophone } from "react-icons/fa";
+import { useNavigate, useParams } from "react-router-dom";
 import API from "../services/api";
 import ReactMarkdown from "react-markdown";
-import { useParams } from "react-router-dom";
-import {
-  useTheme,
-} from "../context/ThemeContext";
+
 function ChatPage() {
-const { darkMode } =
-  useTheme();
   const { id } = useParams();
 
   const [question, setQuestion] =
@@ -192,22 +181,13 @@ const startListening = () => {
 
     <div className="container py-4">
 <button
-  className="btn mb-4"
+  className="btn mb-4 back-btn nx-back-btn"
 
   onClick={() =>
     navigate(-1)
   }
 
   style={{
-
-    background:
-      "#1e293b",
-
-    color: "white",
-
-    border:
-      "1px solid rgba(255,255,255,0.12)",
-
     borderRadius: "10px",
 
     padding: "10px 18px",
@@ -219,30 +199,24 @@ const startListening = () => {
   ← Back
 
 </button>
-      <h2 className="mb-4">
-        AI Chat with PDF
+      <h2 className="mb-4" style={{ color: "var(--nx-text)" }}>
+        Nexcript Document Chat
       </h2>
 
       {/* CHAT BOX */}
 
       <div
-        className="p-3"
+        className="p-3 nx-card"
         style={{
 
   height: "500px",
 
   overflowY: "auto",
 
-  background:
-    "rgba(255,255,255,0.08)",
-
   backdropFilter:
     "blur(12px)",
 
   borderRadius: "20px",
-
-  border:
-    "1px solid rgba(255,255,255,0.08)",
 }}
       >
 
@@ -268,12 +242,12 @@ const startListening = () => {
                   background:
                     msg.sender === "user"
                      ? "linear-gradient(90deg,#38bdf8,#2563eb)"
-                      : "rgba(255,255,255,0.08)",
+                      : "var(--nx-card-alt)",
 
                   color:
                     msg.sender === "user"
                       ? "white"
-                     : "white",
+                     : "var(--nx-text)",
 
                   padding: "12px",
 
@@ -317,12 +291,10 @@ const startListening = () => {
         {loading && (
 
           <div style={{
-  color: darkMode
-  ? "#cbd5e1"
-  : "#475569",
+  color: "var(--nx-muted)",
 }}>
 
-            AI is thinking...
+            Nexcript is thinking...
 
           </div>
         )}
@@ -342,7 +314,7 @@ const startListening = () => {
         <input
   type="text"
 
-  className="form-control"
+  className="form-control nx-input"
 
   placeholder="Ask a question..."
 
@@ -361,15 +333,6 @@ const startListening = () => {
   }}
 
 style={{
-
-  background:
-    "rgba(255,255,255,0.08)",
-
-  color: "white",
-
-  border:
-    "1px solid rgba(255,255,255,0.08)",
-
   borderRadius: "12px",
 
   padding: "12px",

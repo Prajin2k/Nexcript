@@ -83,22 +83,19 @@ function PreviewPage() {
   };
 
   if (loading) {
-    return <h3 className="text-white">Loading...</h3>;
+    return <h3 style={{ color: "var(--nx-text)" }}>Loading...</h3>;
   }
 
   if (!file) {
-    return <h3 className="text-white">File Not Found</h3>;
+    return <h3 style={{ color: "var(--nx-text)" }}>File Not Found</h3>;
   }
 
   return (
     <div className="container-fluid px-lg-4 px-2">
       <button
-        className="btn mb-4"
+        className="btn mb-4 back-btn nx-back-btn"
         onClick={() => navigate(-1)}
         style={{
-          background: "#1e293b",
-          color: "white",
-          border: "1px solid rgba(255,255,255,0.12)",
           borderRadius: "10px",
           padding: "10px 18px",
           fontWeight: "600",
@@ -108,8 +105,8 @@ function PreviewPage() {
       </button>
 
       <div className="mb-4">
-        <h2 className="fw-bold text-white">File Preview</h2>
-        <p style={{ color: "#cbd5e1" }}>{file.title}</p>
+        <h2 className="fw-bold" style={{ color: "var(--nx-text)" }}>File Preview</h2>
+        <p style={{ color: "var(--nx-muted)" }}>{file.title}</p>
       </div>
 
       {previewError ? (

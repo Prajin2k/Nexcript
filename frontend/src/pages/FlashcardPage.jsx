@@ -102,70 +102,47 @@ function FlashcardPage() {
   };
 
   if (loading) {
-
     return (
-      <h3 className="text-white p-5">
+      <h3 className="p-5" style={{ color: "var(--nx-text)" }}>
         Generating Flashcards...
       </h3>
     );
   }
 
   return (
-
    <div
   className="container-fluid py-5"
   style={{
-
     minHeight: "100vh",
-
-    background:
-      "linear-gradient(135deg,#020617,#0f172a,#111827)",
-
+    background: "var(--nx-bg)",
+    color: "var(--nx-text)",
     paddingInline: "20px",
   }}
 >
-
       <button
-        className="btn mb-4"
-
-        onClick={() =>
-          navigate(-1)
-        }
-
+        className="btn mb-4 back-btn nx-back-btn"
+        onClick={() => navigate(-1)}
         style={{
-
-          background:
-            "#1e293b",
-
-          color: "white",
-
-          border:
-            "1px solid rgba(255,255,255,0.12)",
-
           borderRadius: "10px",
-
           padding: "10px 18px",
-
           fontWeight: "600",
         }}
       >
-
         ← Back
-
       </button>
 
-      <h2 className="fw-bold text-center mb-3 text-white">
+      <h2 className="fw-bold text-center mb-3" style={{ color: "var(--nx-text)" }}>
         AI Flashcards
       </h2>
 
       {flashcards.length > 0 && (
-        <p className="text-center mb-4" style={{ color: "#94a3b8" }}>
+        <p className="text-center mb-4" style={{ color: "var(--nx-subtle)" }}>
           Card {currentCard + 1} / {flashcards.length} (click card to flip)
         </p>
       )}
 
       {error ? (
-        <div className="text-center py-5 text-white">
+        <div className="text-center py-5" style={{ color: "var(--nx-text)" }}>
           <p className="text-danger mb-3">{error}</p>
           <button
             type="button"
@@ -183,8 +160,8 @@ function FlashcardPage() {
           </button>
         </div>
       ) : flashcards.length === 0 ? (
-        <div className="text-center py-5 text-white">
-          <p style={{ color: "#cbd5e1" }}>
+        <div className="text-center py-5" style={{ color: "var(--nx-text)" }}>
+          <p style={{ color: "var(--nx-muted)" }}>
             No flashcards could be generated for this document.
           </p>
           <button

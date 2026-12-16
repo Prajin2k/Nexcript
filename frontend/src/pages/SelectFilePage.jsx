@@ -57,9 +57,9 @@ function SelectFilePage() {
 
   if (!isValidFeature) {
     return (
-      <div className="container py-4 text-white">
+      <div className="container py-4" style={{ color: "var(--nx-text)" }}>
         <h3 className="mb-3">Unsupported Feature</h3>
-        <p style={{ color: "#cbd5e1" }}>
+        <p style={{ color: "var(--nx-muted)" }}>
           The requested AI tool does not exist.
         </p>
         <button
@@ -77,12 +77,9 @@ function SelectFilePage() {
     <div className="container py-4">
       <button
         type="button"
-        className="btn mb-4 back-btn"
+        className="btn mb-4 back-btn nx-back-btn"
         onClick={() => navigate(-1)}
         style={{
-          background: "#1e293b",
-          color: "white",
-          border: "1px solid rgba(255,255,255,0.12)",
           borderRadius: "10px",
           padding: "10px 18px",
           fontWeight: "600",
@@ -91,23 +88,20 @@ function SelectFilePage() {
         ← Back
       </button>
 
-      <h2 className="fw-bold mb-4" style={{ color: "white" }}>
+      <h2 className="fw-bold mb-4" style={{ color: "var(--nx-text)" }}>
         Select File for {normalizedFeature.toUpperCase()}
       </h2>
 
       {loading ? (
-        <div className="d-flex align-items-center gap-3 py-5 text-white">
+        <div className="d-flex align-items-center gap-3 py-5" style={{ color: "var(--nx-text)" }}>
           <div className="spinner-border text-info" role="status" />
           <span>Loading your documents...</span>
         </div>
       ) : error ? (
         <div
-          className="p-4 rounded text-center"
+          className="p-4 rounded text-center nx-card"
           style={{
-            background: "rgba(30,41,59,0.95)",
-            border: "1px solid rgba(239,68,68,0.3)",
             borderRadius: "20px",
-            color: "white",
           }}
         >
           <p className="text-danger mb-3">{error}</p>
@@ -121,16 +115,13 @@ function SelectFilePage() {
         </div>
       ) : files.length === 0 ? (
         <div
-          className="p-5 rounded text-center"
+          className="p-5 rounded text-center nx-card"
           style={{
-            background: "rgba(30,41,59,0.95)",
-            border: "1px solid rgba(255,255,255,0.1)",
             borderRadius: "20px",
-            color: "white",
           }}
         >
           <h4 className="fw-bold mb-2">No Documents Uploaded Yet</h4>
-          <p className="mb-4" style={{ color: "#cbd5e1" }}>
+          <p className="mb-4" style={{ color: "var(--nx-muted)" }}>
             Upload a PDF or image first to use AI{" "}
             {normalizedFeature.toUpperCase()}.
           </p>
@@ -155,13 +146,11 @@ function SelectFilePage() {
           {files.map((file) => (
             <div className="col-12 col-md-6 col-lg-4 mb-4" key={file._id}>
               <div
+                className="nx-card"
                 onClick={() => openFeature(file._id)}
                 style={{
-                  background: "rgba(30,41,59,0.95)",
-                  border: "1px solid rgba(255,255,255,0.1)",
                   borderRadius: "20px",
                   padding: "24px",
-                  color: "white",
                   cursor: "pointer",
                   transition: "0.3s ease",
                   height: "100%",
@@ -174,7 +163,7 @@ function SelectFilePage() {
                 }}
               >
                 <h5 style={{ fontWeight: "600" }}>{file.title}</h5>
-                <p style={{ color: "#94a3b8", marginTop: "12px" }}>
+                <p style={{ color: "var(--nx-subtle)", marginTop: "12px" }}>
                   Uploaded: {new Date(file.createdAt).toLocaleDateString()}
                 </p>
               </div>

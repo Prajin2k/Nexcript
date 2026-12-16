@@ -1,12 +1,10 @@
-import {
-  Link,
-  useNavigate
-} from "react-router-dom";
-import { FaBars } from "react-icons/fa";
+import { Link, useNavigate } from "react-router-dom";
+import { FaBars, FaMoon, FaSun } from "react-icons/fa";
+import { useTheme } from "../context/ThemeContext";
 
 function Navbar({ setSidebarOpen }) {
-  
   const navigate = useNavigate();
+  const { darkMode, toggleTheme } = useTheme();
 
   let userInfo;
   try {
@@ -18,184 +16,123 @@ function Navbar({ setSidebarOpen }) {
   const logoutHandler = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("userInfo");
-
     navigate("/login", { replace: true });
   };
- 
 
   return (
-
     <nav
-      className="navbar navbar-expand-lg navbar-dark px-4"
+      className="navbar navbar-expand-lg px-4"
       style={{
-        background:
-          "rgba(15,23,42,0.7)",
-
-        backdropFilter:
-          "blur(12px)",
-
+        background: "var(--nx-nav-bg)",
+        backdropFilter: "blur(12px)",
         borderRadius: "20px",
-
-        border:
-          "1px solid rgba(255,255,255,0.08)",
+        border: "1px solid var(--nx-border)",
+        color: "var(--nx-text)",
       }}
     >
-
       <div className="container-fluid px-lg-4 px-2">
-
         {/* LOGO */}
+        <div className="d-flex align-items-center gap-3">
+          <button
+            type="button"
+            className="btn d-md-none"
+            aria-label="Open menu"
+            onClick={() => setSidebarOpen(true)}
+            style={{
+              borderRadius: "12px",
+              width: "45px",
+              height: "45px",
+              border: "1px solid var(--nx-border)",
+              background: "var(--nx-input-bg)",
+              color: "var(--nx-text)",
+              backdropFilter: "blur(10px)",
+            }}
+          >
+            <FaBars />
+          </button>
 
-       <div className="d-flex align-items-center gap-3">
-
-  <button
-    className="btn d-md-none"
-    onClick={() => setSidebarOpen(true)}
-   style={{
-  borderRadius: "12px",
-  width: "45px",
-  height: "45px",
-  border: "1px solid rgba(255,255,255,0.08)",
-  background: "rgba(255,255,255,0.05)",
-  color: "white",
-  backdropFilter: "blur(10px)",
-}}
-  >
-
-    <FaBars />
-
-  </button>
-
-  <Link
-    className="navbar-brand fw-bold mb-0"
-    to="/dashboard"
-  >
-
-         <span
-  style={{
-
-    background:
-      "linear-gradient(90deg,#38bdf8,#2563eb)",
-
-    WebkitBackgroundClip:
-      "text",
-
-    WebkitTextFillColor:
-      "transparent",
-  }}
->
-
-  AI Assistant
-
-</span>
-
-        </Link></div>
+          <Link className="navbar-brand fw-bold mb-0" to="/dashboard">
+            <span
+              style={{
+                background: "linear-gradient(90deg,#38bdf8,#2563eb)",
+                WebkitBackgroundClip: "text",
+                WebkitTextFillColor: "transparent",
+              }}
+            >
+              Nexcript
+            </span>
+          </Link>
+        </div>
 
         {/* RIGHT SIDE */}
-
-     <div
-  className="
-    d-flex
-    flex-column
-    flex-md-row
-    align-items-start
-    align-items-md-center
-    justify-content-end
-    ms-auto
-    gap-2
-    gap-md-3
-    mt-2
-    mt-md-0
-  "
->
-
- 
-
+        <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-end ms-auto gap-2 gap-md-3 mt-2 mt-md-0">
+          <button
+            type="button"
+            className="btn btn-sm d-inline-flex align-items-center gap-2"
+            aria-label="Toggle theme"
+            onClick={toggleTheme}
+            style={{
+              background: "var(--nx-btn-secondary-bg)",
+              color: "var(--nx-btn-secondary-text)",
+              border: "1px solid var(--nx-border)",
+              borderRadius: "12px",
+              padding: "8px 14px",
+              fontWeight: "600",
+            }}
+          >
+            {darkMode ? <FaSun /> : <FaMoon />}
+            <span>{darkMode ? "Light" : "Dark"}</span>
+          </button>
 
           {!userInfo ? (
-
             <>
-
               <Link
                 to="/login"
                 className="btn me-2"
                 style={{
-
-  background:
-    "linear-gradient(90deg,#38bdf8,#2563eb)",
-
-  color: "white",
-
-  border: "none",
-
-  borderRadius: "12px",
-
-  fontWeight: "600",
-}}
+                  background: "linear-gradient(90deg,#38bdf8,#2563eb)",
+                  color: "white",
+                  border: "none",
+                  borderRadius: "12px",
+                  fontWeight: "600",
+                }}
               >
-
                 Login
-
               </Link>
-
-              <Link
-                to="/register"
-                className="btn btn-primary"
-              >
-
+              <Link to="/register" className="btn btn-primary">
                 Register
-
               </Link>
-
             </>
-
           ) : (
-
             <>
- <span
- className="text-white"
- style={{
-   fontSize: "14px",
-   wordBreak: "break-word",
- }}
->
+              <span
+                style={{
+                  fontSize: "14px",
+                  wordBreak: "break-word",
+                  color: "var(--nx-text)",
+                }}
+              >
+                Welcome, {userInfo.name}
+              </span>
 
-    Welcome,
-    {" "}
-    {userInfo.name}
-
-  </span>
-
-
-  {/* LOGOUT BUTTON */}
-
-  <button
-    className="btn"
-style={{
-
-  background:
-    "linear-gradient(90deg,#ef4444,#dc2626)",
-
-  color: "white",
-
-  border: "none",
-
-  borderRadius: "12px",
-
-  fontWeight: "600",
-}}
-    onClick={logoutHandler}
-  >
-
-    Logout
-
-  </button>
-</>
+              <button
+                type="button"
+                className="btn"
+                style={{
+                  background: "linear-gradient(90deg,#ef4444,#dc2626)",
+                  color: "white",
+                  border: "none",
+                  borderRadius: "12px",
+                  fontWeight: "600",
+                }}
+                onClick={logoutHandler}
+              >
+                Logout
+              </button>
+            </>
           )}
-
         </div>
-
       </div>
-
     </nav>
   );
 }
