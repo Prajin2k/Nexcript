@@ -54,14 +54,31 @@ export const extractImageText = async (filePath) => {
     return await ocrSemaphore.run(async () => {
       waitingCount = Math.max(0, waitingCount - 1);
       let worker;
+      let rejectWorkerError;
+
+      const workerErrorPromise = new Promise((_, reject) => {
+        rejectWorkerError = reject;
+      });
+
       try {
+        const ocrTask = (async () => {
+          worker = await createWorker("eng", 1, {
+            errorHandler: (workerErr) => {
+              const err = new Error(
+                "Could not read image file. It may be corrupted or unsupported."
+              );
+              err.statusCode = 400;
+              err.cause = workerErr;
+              rejectWorkerError?.(err);
+            },
+          });
+          activeWorkers.add(worker);
+          const { data } = await worker.recognize(filePath);
+          return data?.text || "";
+        })();
+
         const result = await withTimeout(
-          (async () => {
-            worker = await createWorker("eng");
-            activeWorkers.add(worker);
-            const { data } = await worker.recognize(filePath);
-            return data?.text || "";
-          })(),
+          Promise.race([ocrTask, workerErrorPromise]),
           OCR_TIMEOUT_MS
         );
 
@@ -73,6 +90,9 @@ export const extractImageText = async (filePath) => {
           );
           err.statusCode = 504;
           throw err;
+        }
+        if (error.statusCode === 400) {
+          throw error;
         }
         const err = new Error("Failed to extract text from image.");
         err.statusCode = 400;
