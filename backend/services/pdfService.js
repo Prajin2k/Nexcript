@@ -14,7 +14,12 @@ export const extractPDFText = async (filePath) => {
     }
 
     const data = new Uint8Array(buffer);
-    pdf = await pdfjsLib.getDocument({ data, useSystemFonts: true }).promise;
+    pdf = await pdfjsLib.getDocument({
+      data,
+      useSystemFonts: true,
+      isEvalSupported: false,
+      verbosity: 0,
+    }).promise;
 
     const totalPages = Math.min(pdf.numPages, MAX_PDF_PAGES);
     let text = "";
