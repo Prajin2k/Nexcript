@@ -19,8 +19,7 @@ function Navbar({ setSidebarOpen }) {
     localStorage.removeItem("token");
     localStorage.removeItem("userInfo");
 
-    navigate("/login");
-    window.location.reload();
+    navigate("/login", { replace: true });
   };
  
 

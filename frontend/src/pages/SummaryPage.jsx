@@ -330,7 +330,8 @@ setStatus(
       } catch (error) {
 
         toast.error(error.response?.data?.message || "Failed to generate summary");
-
+        setSummary("");
+        setStatus("Failed to generate summary");
         setLoading(false);
       }
     };
@@ -549,6 +550,37 @@ setStatus(
 
 </div>
 
+      ) : !summary ? (
+        <div
+          className="shadow border-0 p-5 text-center"
+          style={{
+            borderRadius: "20px",
+            background: "rgba(255,255,255,0.08)",
+            backdropFilter: "blur(12px)",
+            color: "white",
+            border: "1px solid rgba(255,255,255,0.08)",
+          }}
+        >
+          <p className="mb-3" style={{ color: "#cbd5e1" }}>
+            {status === "Failed to generate summary"
+              ? "Unable to generate a summary for this document."
+              : "No summary available."}
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary me-2"
+            onClick={() => window.location.reload()}
+          >
+            Retry
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => navigate("/files")}
+          >
+            Back to Files
+          </button>
+        </div>
       ) : (
 
         <div

@@ -365,9 +365,7 @@ style={{
   background:
     "rgba(255,255,255,0.08)",
 
-  color: darkMode
-  ? "white"
-  : "#111827",
+  color: "white",
 
   border:
     "1px solid rgba(255,255,255,0.08)",

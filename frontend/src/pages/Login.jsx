@@ -48,8 +48,7 @@ export default function Login() {
   }
 );
 
-    navigate("/dashboard");
-    window.location.reload();
+    navigate("/dashboard", { replace: true });
   } catch (error) {
     toast.error(
   error.response?.data?.message || "Login failed. Please try again.",

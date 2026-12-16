@@ -17,42 +17,52 @@ function FileDetailsPage() {
   const navigate =
     useNavigate();
 
-  const [file, setFile] =
-    useState(null);
+  const [file, setFile] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-
-    const fetchFile =
-      async () => {
-
+    const fetchFile = async () => {
       try {
-
+        setLoading(true);
+        setError("");
         const response = await API.get("/history");
-
-        const selectedFile =
-          response.data.find(
-            (item) =>
-              item._id === id
-          );
-
+        const list = Array.isArray(response.data) ? response.data : [];
+        const selectedFile = list.find((item) => item._id === id) || null;
         setFile(selectedFile);
-
-      } catch {
-
-        toast.error("Failed to load file details");
+      } catch (err) {
+        const msg = err.response?.data?.message || "Failed to load file details";
+        setError(msg);
+        toast.error(msg);
+      } finally {
+        setLoading(false);
       }
     };
 
     fetchFile();
-
   }, [id]);
 
-  if (!file) {
-
+  if (loading) {
     return (
-      <h3 className="text-white">
-        Loading...
-      </h3>
+      <div className="d-flex align-items-center gap-3 py-5 text-white">
+        <div className="spinner-border text-info" role="status" />
+        <span>Loading file details...</span>
+      </div>
+    );
+  }
+
+  if (error || !file) {
+    return (
+      <div className="container py-5 text-white text-center">
+        <h3 className="mb-3">{error || "Document not found"}</h3>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => navigate("/files")}
+        >
+          Back to Files
+        </button>
+      </div>
     );
   }
 

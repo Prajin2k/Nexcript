@@ -30,36 +30,49 @@ function FlashcardPage() {
   setFlipped] =
     useState(false);
 
-  const [loading,
-  setLoading] =
-    useState(true);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const fetchFlashcards = () => {
+    setLoading(true);
+    setError("");
+    setReloadKey((k) => k + 1);
+  };
 
   useEffect(() => {
+    let active = true;
 
-    const fetchFlashcards =
-      async () => {
+    API.get(`/flashcards/${id}`)
+      .then((response) => {
+        if (!active) return;
+        const cards = Array.isArray(response.data?.flashcards)
+          ? response.data.flashcards.filter(
+              (c) =>
+                c &&
+                typeof c.question === "string" &&
+                typeof c.answer === "string"
+            )
+          : [];
+        setFlashcards(cards);
+        setCurrentCard(0);
+        setFlipped(false);
+        setError("");
+      })
+      .catch((err) => {
+        if (!active) return;
+        const msg = err.response?.data?.message || "Failed to load flashcards";
+        setError(msg);
+        toast.error(msg);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-        try {
-
-          const response = await API.get(`/flashcards/${id}`);
-
-          setFlashcards(
-            response.data.flashcards
-          );
-
-          setLoading(false);
-
-        } catch (error) {
-
-          toast.error(error.response?.data?.message || "Failed to load flashcards");
-
-          setLoading(false);
-        }
-      };
-
-    fetchFlashcards();
-
-  }, [id]);
+    return () => {
+      active = false;
+    };
+  }, [id, reloadKey]);
 
   const nextCard = () => {
 
@@ -141,15 +154,48 @@ function FlashcardPage() {
 
       </button>
 
-      <h2
-        className="fw-bold text-center mb-5 text-white"
-      >
-
+      <h2 className="fw-bold text-center mb-3 text-white">
         AI Flashcards
-
       </h2>
 
       {flashcards.length > 0 && (
+        <p className="text-center mb-4" style={{ color: "#94a3b8" }}>
+          Card {currentCard + 1} / {flashcards.length} (click card to flip)
+        </p>
+      )}
+
+      {error ? (
+        <div className="text-center py-5 text-white">
+          <p className="text-danger mb-3">{error}</p>
+          <button
+            type="button"
+            className="btn btn-primary me-2"
+            onClick={fetchFlashcards}
+          >
+            Retry
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => navigate("/files")}
+          >
+            Back to Files
+          </button>
+        </div>
+      ) : flashcards.length === 0 ? (
+        <div className="text-center py-5 text-white">
+          <p style={{ color: "#cbd5e1" }}>
+            No flashcards could be generated for this document.
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => navigate("/files")}
+          >
+            Back to Files
+          </button>
+        </div>
+      ) : (
 
         <div
           className="mx-auto"

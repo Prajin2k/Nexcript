@@ -22,7 +22,7 @@ export const API_BASE_URL = resolveApiBaseUrl();
 
 const API = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 60000,
+  timeout: 90000, // Accommodate Render Free cold starts & multi-chunk AI calls
 });
 
 // Attach Bearer JWT automatically on every request

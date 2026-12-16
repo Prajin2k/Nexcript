@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Navigate, Routes, Route } from "react-router-dom";
 import Layout from "../components/Layout";
 import PrivateRoute from "../components/PrivateRoute";
+import ErrorBoundary from "../components/ErrorBoundary";
 
 const Dashboard = lazy(() => import("../pages/Dashboard"));
 const Login = lazy(() => import("../pages/Login"));
@@ -26,123 +27,119 @@ const PageLoader = () => (
   </div>
 );
 
+const ProtectedLayoutRoute = ({ children }) => (
+  <PrivateRoute>
+    <Layout>
+      <ErrorBoundary>{children}</ErrorBoundary>
+    </Layout>
+  </PrivateRoute>
+);
+
 export default function AppRoutes() {
   const isAuthenticated =
     Boolean(localStorage.getItem("token")) &&
     Boolean(localStorage.getItem("userInfo"));
 
   return (
-    <Suspense fallback={<PageLoader />}>
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route
-          path="/"
-          element={
-            isAuthenticated ? (
-              <Navigate to="/dashboard" replace />
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          }
-        />
+    <ErrorBoundary>
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route
+            path="/"
+            element={
+              isAuthenticated ? (
+                <Navigate to="/dashboard" replace />
+              ) : (
+                <Navigate to="/login" replace />
+              )
+            }
+          />
 
-        <Route
-          path="/dashboard"
-          element={
-            <PrivateRoute>
-              <Layout>
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedLayoutRoute>
                 <Dashboard />
-              </Layout>
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/select-file/:feature"
-          element={
-            <PrivateRoute>
-              <SelectFilePage />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/upload"
-          element={
-            <PrivateRoute>
-              <Layout>
+              </ProtectedLayoutRoute>
+            }
+          />
+          <Route
+            path="/select-file/:feature"
+            element={
+              <ProtectedLayoutRoute>
+                <SelectFilePage />
+              </ProtectedLayoutRoute>
+            }
+          />
+          <Route
+            path="/upload"
+            element={
+              <ProtectedLayoutRoute>
                 <UploadPage />
-              </Layout>
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/summary/:id"
-          element={
-            <PrivateRoute>
-              <Layout>
+              </ProtectedLayoutRoute>
+            }
+          />
+          <Route
+            path="/summary/:id"
+            element={
+              <ProtectedLayoutRoute>
                 <SummaryPage />
-              </Layout>
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/quiz/:id"
-          element={
-            <PrivateRoute>
-              <Layout>
+              </ProtectedLayoutRoute>
+            }
+          />
+          <Route
+            path="/quiz/:id"
+            element={
+              <ProtectedLayoutRoute>
                 <QuizPage />
-              </Layout>
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/chat/:id"
-          element={
-            <PrivateRoute>
-              <Layout>
+              </ProtectedLayoutRoute>
+            }
+          />
+          <Route
+            path="/chat/:id"
+            element={
+              <ProtectedLayoutRoute>
                 <ChatPage />
-              </Layout>
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/files"
-          element={
-            <PrivateRoute>
-              <Layout>
+              </ProtectedLayoutRoute>
+            }
+          />
+          <Route
+            path="/files"
+            element={
+              <ProtectedLayoutRoute>
                 <FilesPage />
-              </Layout>
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/preview/:id"
-          element={
-            <PrivateRoute>
-              <Layout>
+              </ProtectedLayoutRoute>
+            }
+          />
+          <Route
+            path="/preview/:id"
+            element={
+              <ProtectedLayoutRoute>
                 <PreviewPage />
-              </Layout>
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/flashcards/:id"
-          element={
-            <PrivateRoute>
-              <FlashcardPage />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/file/:id"
-          element={
-            <PrivateRoute>
-              <FileDetailsPage />
-            </PrivateRoute>
-          }
-        />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </Suspense>
+              </ProtectedLayoutRoute>
+            }
+          />
+          <Route
+            path="/flashcards/:id"
+            element={
+              <ProtectedLayoutRoute>
+                <FlashcardPage />
+              </ProtectedLayoutRoute>
+            }
+          />
+          <Route
+            path="/file/:id"
+            element={
+              <ProtectedLayoutRoute>
+                <FileDetailsPage />
+              </ProtectedLayoutRoute>
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+    </ErrorBoundary>
   );
 }

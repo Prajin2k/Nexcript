@@ -40,16 +40,16 @@ setShowResult] =
 setQuizStarted] =
     useState(false);
   
-  const [loading, setLoading] =
-    useState(false);
-  const [resultSaved, setResultSaved] =
-    useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [resultSaved, setResultSaved] = useState(false);
 
   // FETCH QUIZ
 
   const fetchQuiz = async (level) => {
     try {
       setLoading(true);
+      setError("");
       setResultSaved(false);
       setCurrentQuestion(0);
       setScore(0);
@@ -60,10 +60,19 @@ setQuizStarted] =
         `/quiz/${id}?difficulty=${encodeURIComponent(level)}`
       );
 
-      setQuiz(response.data.quiz || []);
+      const items = Array.isArray(response.data?.quiz) ? response.data.quiz : [];
+      if (items.length === 0) {
+        setError("No quiz questions could be generated for this document.");
+        setQuizStarted(false);
+        return;
+      }
+
+      setQuiz(items);
       setQuizStarted(true);
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to generate quiz");
+    } catch (err) {
+      const msg = err.response?.data?.message || "Failed to generate quiz";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -154,6 +163,10 @@ setQuizStarted] =
         AI Quiz
 
       </h2>
+
+      {error && (
+        <div className="alert alert-danger mb-4">{error}</div>
+      )}
 
       {!quizStarted ? (
 
@@ -515,6 +528,18 @@ setQuizStarted] =
       </div>
 
     </div>
+
+    <button
+      type="button"
+      className="btn btn-primary mt-4"
+      onClick={() => {
+        setQuizStarted(false);
+        setShowResult(false);
+        setQuiz([]);
+      }}
+    >
+      Take Another Quiz
+    </button>
 
   </div>
 )}
