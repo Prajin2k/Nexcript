@@ -59,7 +59,7 @@ export const createApp = () => {
   const allowedOrigins = [
     ...devOrigins,
     ...env.FRONTEND_URL.split(",")
-      .map((s) => s.trim())
+      .map((s) => s.trim().replace(/\/+$/, ""))
       .filter(Boolean),
   ];
 

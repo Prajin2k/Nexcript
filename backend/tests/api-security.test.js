@@ -9,7 +9,7 @@ process.env.NODE_ENV = "test";
 process.env.JWT_SECRET = "test-secret-key-for-unit-tests-only-12345";
 process.env.MONGO_URI = "mongodb://127.0.0.1:27017/unused-in-mocked-tests";
 process.env.GROQ_API_KEY = "test-groq-key-mocked";
-process.env.FRONTEND_URL = "https://allowed-app.example.com";
+process.env.FRONTEND_URL = "https://allowed-app.example.com/";
 
 import { createApp } from "../server.js";
 import User from "../models/User.js";
@@ -219,11 +219,20 @@ describe("Security headers, health, static route removal & CORS", () => {
     assert.equal(res.status, 404);
   });
 
-  it("blocks disallowed CORS origin", async () => {
-    const res = await req("GET", "/api/health", {
+  it("blocks disallowed CORS origin and allows configured origin with trailing slash normalized", async () => {
+    const blocked = await req("GET", "/api/health", {
       headers: { Origin: "https://evil.example.com" },
     });
-    assert.equal(res.status, 403);
+    assert.equal(blocked.status, 403);
+
+    const allowed = await req("GET", "/api/health", {
+      headers: { Origin: "https://allowed-app.example.com" },
+    });
+    assert.equal(allowed.status, 200);
+    assert.equal(
+      allowed.headers.get("access-control-allow-origin"),
+      "https://allowed-app.example.com"
+    );
   });
 });
 
