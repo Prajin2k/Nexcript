@@ -339,7 +339,8 @@ style={{
 }}
         />
        <button
-
+  type="button"
+  aria-label="Voice input"
   onClick={startListening}
 
   style={{

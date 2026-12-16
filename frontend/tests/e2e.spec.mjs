@@ -248,11 +248,23 @@ test.describe("Nexcript Production Build E2E Regression Suite", () => {
     await page.getByRole("button", { name: "Next Question" }).click();
     await expect(page.getByText("Quiz Completed")).toBeVisible();
 
-    // Chat
+    // Chat + Resume Reviewer + Voice Input fallback/mock
     await page.goto(`${baseUrl}/chat/${SAMPLE_FILE_ID}`);
     await page.fill('input[placeholder="Ask a question..."]', "What engine powers Node.js?");
     await page.press('input[placeholder="Ask a question..."]', "Enter");
     await expect(page.getByText(/V8 powers Node\.js/)).toBeVisible();
+
+    await page.fill('input[placeholder="Ask a question..."]', "Review my resume ATS formatting");
+    await page.press('input[placeholder="Ask a question..."]', "Enter");
+    await expect(page.getByText(/Review my resume ATS formatting/)).toBeVisible();
+
+    // Voice input unsupported fallback check
+    await page.evaluate(() => {
+      delete window.SpeechRecognition;
+      delete window.webkitSpeechRecognition;
+    });
+    await page.getByRole("button", { name: "Voice input" }).click();
+    await expect(page.getByText(/Speech Recognition not supported/i)).toBeVisible();
 
     // Invalid file ID guard (must not spin forever or crash)
     await page.goto(`${baseUrl}/file/nonexistent-id-123`);
