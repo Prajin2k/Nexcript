@@ -118,31 +118,6 @@ npm ci
 npm run dev
 ```
 
-### Environment Variables (Placeholders Only)
-
-**Backend (`backend/.env`):**
-
-```env
-PORT=5000
-NODE_ENV=production
-TRUST_PROXY=1
-MONGO_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/<dbname>?retryWrites=true&w=majority
-JWT_SECRET=replace-with-strong-random-secret
-GROQ_API_KEY=gsk_replace-with-your-groq-api-key
-FRONTEND_URL=https://your-app.vercel.app
-STORAGE_BACKEND=gridfs
-OCR_CONCURRENCY=1
-MAX_IMAGE_PIXELS=25000000
-```
-
-**Frontend (`frontend/.env`):**
-
-```env
-VITE_API_URL=https://your-backend.onrender.com
-```
-
----
-
 ## Production Deployment
 
 ### MongoDB Atlas & GridFS
