@@ -3,6 +3,7 @@ import { toast } from "react-toastify";
 import API from "../services/api";
 import { useNavigate }
 from "react-router-dom";
+import { BrandLoader } from "../components/BrandLogo";
 function UploadPage() {
   const navigate =
   useNavigate();
@@ -229,23 +230,7 @@ setTimeout(() => {
         {loading && (
 
           <div className="text-center mt-4">
-
-            <div
-              className="spinner-border text-info"
-              role="status"
-            ></div>
-
-            <p
-              className="mt-3"
-              style={{
-                color: "var(--nx-muted)",
-              }}
-            >
-
-              Processing File...
-
-            </p>
-
+            <BrandLoader label="Processing File..." size="md" />
           </div>
         )}
 

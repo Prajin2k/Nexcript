@@ -1,6 +1,7 @@
 import { useEffect, useState }from "react";
 import API from "../services/api";
 import { toast } from "react-toastify";
+import BrandLogo from "../components/BrandLogo";
 
 import { useNavigate }from "react-router-dom";
 
@@ -83,28 +84,21 @@ function Dashboard() {
       {/* HEADER */}
 
       <div className="mb-4">
-
-      <h1
-  className="fw-bold"
-  style={{
-    fontSize: "clamp(2rem,5vw,3.2rem)",
-    color: "var(--nx-text)",
-  }}
->
-
-          Nexcript
-
-        </h1>
+        <BrandLogo
+          variant="compact"
+          size="lg"
+          animated
+          wordmarkStyle={{ fontSize: "clamp(1.85rem,4.5vw,2.75rem)" }}
+        />
 
         <p
-  style={{
-    color: "var(--nx-muted)",
-  }}
->
-
-  AI Research and Document Intelligence Assistant — Beyond reading. Into understanding.
-
-</p>
+          className="mt-2 mb-0"
+          style={{
+            color: "var(--nx-muted)",
+          }}
+        >
+          AI Research and Document Intelligence Assistant — Beyond reading. Into understanding.
+        </p>
 
       </div>
 
@@ -262,7 +256,10 @@ overflow: "hidden",
 
           {recentFiles.length === 0 ? (
 
-            <p>No files uploaded.</p>
+            <div className="text-center py-4">
+              <BrandLogo variant="symbol" size="md" animated={false} badge />
+              <p className="mt-3 mb-0" style={{ color: "var(--nx-muted)" }}>No files uploaded.</p>
+            </div>
 
           ) : (
 

@@ -4,6 +4,7 @@ import { FaPaperPlane, FaMicrophone } from "react-icons/fa";
 import { useNavigate, useParams } from "react-router-dom";
 import API from "../services/api";
 import ReactMarkdown from "react-markdown";
+import BrandLogo from "../components/BrandLogo";
 
 function ChatPage() {
   const { id } = useParams();
@@ -199,8 +200,9 @@ const startListening = () => {
   ← Back
 
 </button>
-      <h2 className="mb-4" style={{ color: "var(--nx-text)" }}>
-        Nexcript Document Chat
+      <h2 className="mb-4 d-flex align-items-center gap-2" style={{ color: "var(--nx-text)" }}>
+        <BrandLogo variant="symbol" size="sm" animated={false} />
+        <span>Nexcript Document Chat</span>
       </h2>
 
       {/* CHAT BOX */}
@@ -290,12 +292,9 @@ const startListening = () => {
 
         {loading && (
 
-          <div style={{
-  color: "var(--nx-muted)",
-}}>
-
-            Nexcript is thinking...
-
+          <div className="d-flex align-items-center gap-2 py-2" style={{ color: "var(--nx-muted)" }}>
+            <BrandLogo variant="symbol" size="sm" animated scanning iconSize={22} />
+            <span>Nexcript is thinking...</span>
           </div>
         )}
 

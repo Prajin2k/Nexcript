@@ -1,11 +1,19 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { toast } from "react-toastify";
 import { Link, useNavigate } from 'react-router-dom';
-import { FaBrain } from 'react-icons/fa';
+import BrandLogo from "../components/BrandLogo";
+import AttributionFooter from "../components/AttributionFooter";
 import { loginUser } from "../services/authService";
 export default function Login() {
 
   const navigate = useNavigate();
+
+  useLayoutEffect(() => {
+    const robotsMeta = document.querySelector('meta[name="robots"]');
+    if (robotsMeta) {
+      robotsMeta.setAttribute("content", "noindex, nofollow");
+    }
+  }, []);
 
   const [formData, setFormData] = useState({
     email: '',
@@ -78,18 +86,11 @@ export default function Login() {
 
           <div className="col-lg-6 left-side text-white p-5 d-flex flex-column justify-content-center">
 
-            <div className="logo-box mb-4">
-              <FaBrain />
+            <div className="mb-4">
+              <BrandLogo variant="full" size="xl" badge darkSurface animated />
             </div>
 
-            <h1 className="brand-heading text-white mb-3">
-              Nexcript
-            </h1>
-            <p className="text-info fw-semibold mb-3">
-              Beyond reading. Into understanding.
-            </p>
-
-            <p className="brand-text fs-5">
+            <p className="brand-text fs-5 mt-2">
               AI Research and Document Intelligence Assistant — upload study
               materials, generate summaries, quizzes, flashcards and learn
               smarter with AI.
@@ -130,8 +131,12 @@ export default function Login() {
   }}
 >
 
+            <div className="d-lg-none mb-4">
+              <BrandLogo variant="full" size="md" badge darkSurface animated={false} />
+            </div>
+
             <h2 className="fw-bold display-6 mb-2">
-              Welcome Back 👋
+              Welcome Back
             </h2>
 
             <p className="text-secondary mb-5">
@@ -284,6 +289,8 @@ onBlur={(e) => {
               </Link>
 
             </p>
+
+            <AttributionFooter darkSurface className="mt-4 pt-3 border-top border-secondary border-opacity-25" />
 
           </div>
 

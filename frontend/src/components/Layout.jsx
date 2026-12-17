@@ -1,10 +1,19 @@
 import { Link, useLocation } from "react-router-dom";
 import Navbar from "./Navbar";
-import { useState } from "react";
+import BrandLogo from "./BrandLogo";
+import AttributionFooter from "./AttributionFooter";
+import { useLayoutEffect, useState } from "react";
 
 function Layout({ children }) {
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useLayoutEffect(() => {
+    const robotsMeta = document.querySelector('meta[name="robots"]');
+    if (robotsMeta) {
+      robotsMeta.setAttribute("content", "noindex, nofollow");
+    }
+  }, []);
 
   const menuItems = [
     { name: "Dashboard", path: "/dashboard" },
@@ -43,21 +52,9 @@ function Layout({ children }) {
           }}
         >
           {/* LOGO */}
-          <h2 className="fw-bold mb-2">
-            <span
-              style={{
-                background: "linear-gradient(90deg,#38bdf8,#2563eb)",
-                WebkitBackgroundClip: "text",
-                WebkitTextFillColor: "transparent",
-                fontSize: "clamp(1.4rem,4vw,2rem)",
-              }}
-            >
-              Nexcript
-            </span>
-          </h2>
-          <p className="mb-4" style={{ color: "var(--nx-subtle)", fontSize: "0.78rem" }}>
-            Beyond reading. Into understanding.
-          </p>
+          <Link to="/dashboard" className="text-decoration-none mb-4 d-inline-block">
+            <BrandLogo variant="full" size="md" animated />
+          </Link>
 
           {/* MENU */}
           <ul className="nav flex-column">
@@ -92,14 +89,15 @@ function Layout({ children }) {
           </ul>
 
           {/* FOOTER */}
-          <div className="mt-auto" style={{ color: "var(--nx-subtle)" }}>
-            <small>Nexcript — AI Document Intelligence</small>
+          <div className="mt-auto pt-3" style={{ color: "var(--nx-subtle)", borderTop: "1px solid var(--nx-border)" }}>
+            <small className="d-block mb-1">Nexcript — AI Document Intelligence</small>
+            <AttributionFooter className="text-start" />
           </div>
         </div>
 
         {/* MAIN CONTENT */}
         <div
-          className="flex-grow-1 p-4"
+          className="flex-grow-1 p-4 d-flex flex-column"
           style={{
             background: "var(--nx-bg)",
             backgroundSize: "cover",
@@ -109,7 +107,8 @@ function Layout({ children }) {
           }}
         >
           <Navbar setSidebarOpen={setSidebarOpen} />
-          <div className="mt-4">{children}</div>
+          <div className="mt-4 flex-grow-1">{children}</div>
+          <AttributionFooter className="mt-5 pt-3" />
         </div>
       </div>
     </div>

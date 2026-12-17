@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { useNavigate, useParams } from "react-router-dom";
 import API, { fetchAuthenticatedFileBlobUrl } from "../services/api";
+import { BrandLoader } from "../components/BrandLogo";
 
 function PreviewPage() {
   const navigate = useNavigate();
@@ -83,7 +84,7 @@ function PreviewPage() {
   };
 
   if (loading) {
-    return <h3 style={{ color: "var(--nx-text)" }}>Loading...</h3>;
+    return <BrandLoader label="Loading preview..." minHeight="50vh" />;
   }
 
   if (!file) {

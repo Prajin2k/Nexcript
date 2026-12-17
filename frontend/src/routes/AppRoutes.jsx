@@ -3,6 +3,8 @@ import { Navigate, Routes, Route } from "react-router-dom";
 import Layout from "../components/Layout";
 import PrivateRoute from "../components/PrivateRoute";
 import ErrorBoundary from "../components/ErrorBoundary";
+import { BrandLoader } from "../components/BrandLogo";
+import LandingPage from "../pages/LandingPage";
 
 const Dashboard = lazy(() => import("../pages/Dashboard"));
 const Login = lazy(() => import("../pages/Login"));
@@ -18,13 +20,7 @@ const SelectFilePage = lazy(() => import("../pages/SelectFilePage"));
 const FileDetailsPage = lazy(() => import("../pages/FileDetailsPage"));
 
 const PageLoader = () => (
-  <div
-    className="d-flex justify-content-center align-items-center"
-    style={{ minHeight: "60vh", color: "#cbd5e1" }}
-  >
-    <div className="spinner-border text-info me-3" role="status" />
-    <span>Loading...</span>
-  </div>
+  <BrandLoader label="Loading Nexcript..." minHeight="60vh" />
 );
 
 const ProtectedLayoutRoute = ({ children }) => (
@@ -36,26 +32,13 @@ const ProtectedLayoutRoute = ({ children }) => (
 );
 
 export default function AppRoutes() {
-  const isAuthenticated =
-    Boolean(localStorage.getItem("token")) &&
-    Boolean(localStorage.getItem("userInfo"));
-
   return (
     <ErrorBoundary>
       <Suspense fallback={<PageLoader />}>
         <Routes>
+          <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
-          <Route
-            path="/"
-            element={
-              isAuthenticated ? (
-                <Navigate to="/dashboard" replace />
-              ) : (
-                <Navigate to="/login" replace />
-              )
-            }
-          />
 
           <Route
             path="/dashboard"

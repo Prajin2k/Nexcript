@@ -2,6 +2,7 @@ import { useState }
 from "react";
 
 import API from "../services/api";
+import { BrandLoader } from "../components/BrandLogo";
 import { toast } from "react-toastify";
 
 import { useParams }
@@ -215,7 +216,7 @@ setQuizStarted] =
 
 ) : loading ? (
 
-  <h5>Generating Quiz...</h5>
+  <BrandLoader label="Generating Quiz..." minHeight="40vh" />
 
 ) : (
 

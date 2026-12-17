@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { FaBars, FaMoon, FaSun } from "react-icons/fa";
 import { useTheme } from "../context/ThemeContext";
+import BrandLogo from "./BrandLogo";
 
 function Navbar({ setSidebarOpen }) {
   const navigate = useNavigate();
@@ -51,16 +52,8 @@ function Navbar({ setSidebarOpen }) {
             <FaBars />
           </button>
 
-          <Link className="navbar-brand fw-bold mb-0" to="/dashboard">
-            <span
-              style={{
-                background: "linear-gradient(90deg,#38bdf8,#2563eb)",
-                WebkitBackgroundClip: "text",
-                WebkitTextFillColor: "transparent",
-              }}
-            >
-              Nexcript
-            </span>
+          <Link className="navbar-brand fw-bold mb-0 d-inline-flex align-items-center" to="/dashboard">
+            <BrandLogo variant="compact" size="sm" animated />
           </Link>
         </div>
 

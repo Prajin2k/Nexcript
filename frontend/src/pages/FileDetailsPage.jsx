@@ -2,6 +2,7 @@ import { useEffect, useState }
 from "react";
 
 import API from "../services/api";
+import { BrandLoader } from "../components/BrandLogo";
 import { toast } from "react-toastify";
 
 import {
@@ -44,10 +45,7 @@ function FileDetailsPage() {
 
   if (loading) {
     return (
-      <div className="d-flex align-items-center gap-3 py-5" style={{ color: "var(--nx-text)" }}>
-        <div className="spinner-border text-info" role="status" />
-        <span>Loading file details...</span>
-      </div>
+      <BrandLoader label="Loading file details..." minHeight="40vh" />
     );
   }
 

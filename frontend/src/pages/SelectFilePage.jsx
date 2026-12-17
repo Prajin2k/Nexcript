@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { useNavigate, useParams } from "react-router-dom";
 import API from "../services/api";
+import { BrandLoader } from "../components/BrandLogo";
 
 const VALID_FEATURES = new Set(["summary", "quiz", "chat", "flashcards"]);
 
@@ -93,10 +94,7 @@ function SelectFilePage() {
       </h2>
 
       {loading ? (
-        <div className="d-flex align-items-center gap-3 py-5" style={{ color: "var(--nx-text)" }}>
-          <div className="spinner-border text-info" role="status" />
-          <span>Loading your documents...</span>
-        </div>
+        <BrandLoader label="Loading your documents..." minHeight="40vh" />
       ) : error ? (
         <div
           className="p-4 rounded text-center nx-card"

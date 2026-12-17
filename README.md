@@ -2,6 +2,8 @@
 
 > **Beyond reading. Into understanding.**
 
+Live Application: **https://nexcript.vercel.app/**
+
 A full-stack document intelligence and study platform built with React, Vite, Express 5, MongoDB (Atlas + GridFS), `pdfjs-dist`, `tesseract.js` OCR, and Groq (`openai/gpt-oss-120b`).
 
 ![React](https://img.shields.io/badge/Frontend-React%2019%20%2B%20Vite-blue)
@@ -172,5 +174,6 @@ cd frontend && npm run lint && npm run build
 
 ## Author
 
-**Prajin M** — Computer Science Engineering Student  
+**Prajin M** — Software & AI Developer  
+Portfolio: https://prajindev.vercel.app/  
 GitHub: https://github.com/Prajin2k

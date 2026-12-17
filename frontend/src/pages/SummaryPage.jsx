@@ -3,6 +3,7 @@ from "react";
 import { useNavigate }
 from "react-router-dom";
 import API from "../services/api";
+import { BrandLoader } from "../components/BrandLogo";
 import { toast } from "react-toastify";
 import { useParams } from "react-router-dom";
 
@@ -479,13 +480,16 @@ setStatus(
         <div
   className="text-center py-5"
 >
+  <div className="mb-3">
+    <BrandLoader label="" size="md" />
+  </div>
 
   <h3
     className="mb-4"
     style={{ color: "var(--nx-text)" }}
   >
 
-    Nexcript is analyzing your document 🚀
+    Nexcript is analyzing your document
 
   </h3>
 

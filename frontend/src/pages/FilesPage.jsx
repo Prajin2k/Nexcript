@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import API, { fetchAuthenticatedFileBlobUrl } from "../services/api";
+import { BrandLoader } from "../components/BrandLogo";
 
 function AuthThumbnail({ fileId, title }) {
   const [src, setSrc] = useState(null);
@@ -216,7 +217,7 @@ const filteredFiles =
 
       {loading ? (
 
-        <h5>Loading...</h5>
+        <BrandLoader label="Loading your files..." minHeight="40vh" />
 
       ) : (
 

@@ -2,6 +2,7 @@ import { useEffect, useState }
 from "react";
 
 import API from "../services/api";
+import { BrandLoader } from "../components/BrandLogo";
 import { toast } from "react-toastify";
 
 import { useParams }
@@ -103,9 +104,7 @@ function FlashcardPage() {
 
   if (loading) {
     return (
-      <h3 className="p-5" style={{ color: "var(--nx-text)" }}>
-        Generating Flashcards...
-      </h3>
+      <BrandLoader label="Generating Flashcards..." minHeight="50vh" />
     );
   }
 
