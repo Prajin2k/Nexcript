@@ -1,179 +1,268 @@
-# Nexcript — AI Research and Document Intelligence Assistant
+<div align="center">
+  <img src="docs/assets/nexcript-logo.svg" alt="Nexcript Logo" width="76" height="76" />
+  <h1>Nexcript</h1>
+  <p><strong>Beyond reading. Into understanding.</strong></p>
+  <p>
+    An AI-powered document intelligence and research assistant platform that transforms uploaded PDFs and study images into structured summaries, interactive flashcards, difficulty-tuned quizzes, and document-grounded AI conversations.
+  </p>
 
-> **Beyond reading. Into understanding.**
+  <p>
+    <a href="https://nexcript.vercel.app/"><strong>Live Demo</strong></a> ·
+    <a href="docs/ARCHITECTURE.md"><strong>Architecture</strong></a> ·
+    <a href="docs/API.md"><strong>API Reference</strong></a> ·
+    <a href="docs/PERFORMANCE.md"><strong>Performance</strong></a> ·
+    <a href="https://prajindev.vercel.app/"><strong>Portfolio</strong></a>
+  </p>
 
-Live Application: **https://nexcript.vercel.app/**
-
-A full-stack document intelligence and study platform built with React, Vite, Express 5, MongoDB (Atlas + GridFS), `pdfjs-dist`, `tesseract.js` OCR, and Groq (`openai/gpt-oss-120b`).
-
-![React](https://img.shields.io/badge/Frontend-React%2019%20%2B%20Vite-blue)
-![Node.js](https://img.shields.io/badge/Backend-Node.js%2022%20%2B%20Express%205-success)
-![MongoDB](https://img.shields.io/badge/Database-MongoDB%20Atlas%20%2B%20GridFS-green)
-![Groq](https://img.shields.io/badge/AI-Groq%20LLM-orange)
+  <p>
+    <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 19" />
+    <img src="https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite 8" />
+    <img src="https://img.shields.io/badge/Node.js-22%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 22+" />
+    <img src="https://img.shields.io/badge/Express-5-000000?style=flat-square&logo=express&logoColor=white" alt="Express 5" />
+    <img src="https://img.shields.io/badge/MongoDB-Atlas%20%2B%20GridFS-47A248?style=flat-square&logo=mongodb&logoColor=white" alt="MongoDB Atlas + GridFS" />
+    <img src="https://img.shields.io/badge/PDF.js-6.5-EC1C24?style=flat-square" alt="PDF.js" />
+    <img src="https://img.shields.io/badge/OCR-Tesseract.js-2563EB?style=flat-square" alt="Tesseract.js OCR" />
+    <img src="https://img.shields.io/badge/LLM-Groq-F55036?style=flat-square" alt="Groq LLM" />
+  </p>
+</div>
 
 ---
 
 ## Overview
 
-Nexcript simplifies research and study workflows. Authenticated users can upload PDFs or images, extract text via PDF.js or Tesseract OCR, generate cached AI summaries (with multi-language translation and PDF export), create difficulty-tuned MCQ quizzes, study with AI flashcards, and chat directly with their uploaded documents.
+**Nexcript** simplifies academic research and study workflows. Instead of manually sifting through lengthy PDFs or transcribing image-based notes, users upload documents into a private workspace where Nexcript validates file signatures, extracts text via **PDF.js** or **Tesseract.js OCR**, persists files in **MongoDB GridFS**, and powers interactive study tools using **Groq** LLMs.
+
+### Problem & Solution
+
+| Challenge | How Nexcript Addresses It |
+|---|---|
+| Reading lengthy academic documents takes significant time | Generates chunked, cached AI summaries with multi-language translation and PDF export |
+| Study notes in images lack selectable text | Extracts text from PNG, JPG, and JPEG uploads via bounded Tesseract.js OCR workers |
+| Preparing active-recall material manually is tedious | Generates 10-card flashcard decks and 5-question MCQ quizzes (`easy`, `moderate`, `hard`) |
+| Generic AI chatbots lack your document context | Grounds Q&A in extracted document text with Research Assistant & Resume Reviewer modes |
+| Ephemeral cloud containers lose local disk uploads | Streams and stores files privately in MongoDB GridFS with strict per-user ownership checks |
+
+> Nexcript accelerates study and document comprehension as a research companion; it does not replace primary source verification, academic research, or professional judgment.
 
 ---
 
-## Features
+## Core Features
 
-- **Authentication & Privacy:** JWT (`HS256`, 7-day expiry), bcrypt password hashing, server-enforced default role, strict per-user document ownership isolation, and private authenticated Blob previews/downloads (no public `/uploads` exposure).
-- **Document Processing:** PDF, PNG, JPG, and JPEG uploads (up to 10MB) with magic-byte signature verification, `pdfjs-dist` text extraction, `tesseract.js` OCR, and persistent MongoDB GridFS streaming storage.
-- **AI Summarization & Translation:** Chunked, cached summarization with bounded deadlines, multi-language translation, and client-side PDF export (`jsPDF`).
-- **Interactive Quizzes & Flashcards:** 5-question MCQs supporting `easy`, `moderate`, and `hard` difficulty levels with saved scores, plus cached 10-card flashcard decks.
-- **Document-Grounded AI Chat:** Resume-reviewer and research assistant modes, Web Speech API voice input, and atomic chat history persistence.
-
----
-
-## Technology Stack
-
-- **Frontend:** React 19, Vite 8, React Router 7, Bootstrap 5, Axios, `react-markdown`, `jspdf`, `react-toastify`, `react-icons`
-- **Backend:** Node.js 22 (`>=22.0.0`), Express 5, Mongoose 9, MongoDB GridFS, Helmet, `express-rate-limit`, Multer 2, `bcryptjs`, `jsonwebtoken`
-- **AI & Document Processing:** Groq OpenAI-compatible API (`openai/gpt-oss-120b`), `pdfjs-dist`, `tesseract.js`
+- **Document Upload & Management:** Supports `PDF`, `PNG`, `JPG`, and `JPEG` uploads up to `10 MB` with extension and magic-byte validation, private authenticated Blob previews/downloads, lazy-loaded thumbnails, deferred search, and cascading deletion (`Upload`, `GridFS`, `Chat`, `QuizResult`).
+- **PDF Processing (`pdfjs-dist`):** Extracts selectable text across up to `150` pages per document with `isEvalSupported: false`, `verbosity: 0`, and graceful handling of empty, corrupted, or scanned-only PDFs.
+- **Optical Character Recognition (`tesseract.js`):** Extracts text from uploaded images behind an `OCR_CONCURRENCY=1` semaphore, image dimension/pixel guards, `45 s` timeout, and clean worker termination.
+- **AI Summaries & Translation:** Chunked, cached summarization persisted on the `Upload` record, multi-language translation against an allowlisted language set, and client-side PDF export (`jsPDF`).
+- **Document-Grounded AI Chat:** Contextual Q&A over bounded extracted document text (`18,000` chars) with Research Assistant and Resume Reviewer modes, Web Speech API voice input, and atomic MongoDB chat history persistence.
+- **Interactive Learning:** 5-question difficulty-tuned MCQ quizzes with score persistence (`QuizResult`) and cached 10-card active-recall flashcard decks.
+- **Authentication & Security:** `HS256` JWT authentication, `bcryptjs` password hashing, server-enforced `student` role, strict ownership checks (`findOwnedUpload`), Helmet headers, CORS allowlist, and tiered rate limiters.
 
 ---
 
-## Architecture & Project Structure
+## Application Previews
 
-```text
-User Upload (PDF / PNG / JPG / JPEG, <= 10MB)
-      │
-      ▼
-Magic-Byte Validation + Extraction (PDF.js / Tesseract OCR)
-      │
-      ▼
-MongoDB GridFS (Private Streaming Storage) + MongoDB Atlas Metadata
-      │
-      ├──► Authenticated Preview / Download (Blob URLs)
-      └──► Groq AI (Summary, Translation, Quiz, Flashcards, Chat)
+| Public Landing Page | User Dashboard |
+|---|---|
+| ![Nexcript Landing Page](docs/screenshots/landing-page.png) | ![Nexcript Dashboard](docs/screenshots/dashboard.png) |
+
+| AI Document Summary | Document-Grounded AI Chat |
+|---|---|
+| ![Nexcript AI Summary](docs/screenshots/ai-summary.png) | ![Nexcript AI Chat](docs/screenshots/ai-chat.png) |
+
+<details>
+<summary>Additional Views: Quiz, Flashcards, Authentication & Mobile (390×844)</summary>
+<br />
+
+| AI Quiz | AI Flashcards |
+|---|---|
+| ![Nexcript AI Quiz](docs/screenshots/ai-quiz.png) | ![Nexcript AI Flashcards](docs/screenshots/ai-flashcards.png) |
+
+| Authentication | Mobile Responsive (390×844) |
+|---|---|
+| ![Nexcript Login](docs/screenshots/auth-login.png) | <img src="docs/screenshots/mobile-responsive.png" alt="Nexcript Mobile Responsive Layout" width="320" /> |
+
+</details>
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart TB
+    User["Student / Researcher"] -->|"HTTPS"| Vercel["Vercel CDN — React 19 + Vite 8 SPA"]
+    Vercel -->|"REST + Bearer JWT"| Render["Render — Node.js 22 + Express 5 API"]
+
+    subgraph API["Express Backend Services"]
+        Auth["Auth & Ownership\n(JWT HS256, bcryptjs, authz)"]
+        Extract["Upload & Extraction\n(Multer 2, PDF.js, Tesseract.js)"]
+        AI["Contextual LLM Orchestration\n(Summary, Translation, Quiz, Flashcards, Chat)"]
+    end
+
+    Render --> API
+    API -->|"Mongoose 9"| Atlas[("MongoDB Atlas\nUsers, Uploads, Chats, QuizResults")]
+    API -->|"GridFSBucket"| GridFS[("MongoDB GridFS\nPrivate File Storage")]
+    AI -->|"OpenAI SDK"| Groq["Groq Cloud LLM"]
 ```
 
+For detailed **document processing**, **OCR**, **contextual AI**, **GridFS ERD**, **client caching**, and **security** documentation, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/API.md](docs/API.md).
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 19, Vite 8, React Router 7, Bootstrap 5 (PurgeCSS-optimized), Axios, `react-markdown`, `jspdf`, `react-toastify`, `react-icons` |
+| **Backend** | Node.js 22 (`>=22.13.0`), Express 5, Mongoose 9, `bcryptjs`, `jsonwebtoken`, Multer 2, Helmet, `cors`, `express-rate-limit` |
+| **Database & Storage** | MongoDB Atlas, MongoDB GridFS (`GridFSBucket`) |
+| **Document Processing** | `pdfjs-dist` (`6.5.438`), `tesseract.js` (`7.0.0`) |
+| **Artificial Intelligence** | Groq Cloud LLM (`openai` SDK, contextual prompt construction, retry/timeout & concurrency semaphore) |
+| **Testing & Tooling** | Node.js built-in test runner (`node --test`), Playwright, ESLint, Git & GitHub |
+| **Deployment** | Vercel (Frontend + static prerendering), Render (Backend), MongoDB Atlas |
+
+---
+
+## Performance & Benchmarks
+
+Two targeted optimization phases (`392f9ff` and `ba26788`) decoupled the public landing bundle from authenticated code (`Layout`, `axios`, `react-toastify`), purged unused Bootstrap CSS, added per-user `fetchHistory` caching and deduplication, lazy-loaded thumbnails with `IntersectionObserver`, memoized chat markdown items, eliminated `FilesPage` layout shifts, and applied `.lean()` Mongoose queries.
+
+Controlled 5-run median Playwright + CDP measurements on local `vite preview` (not real-user analytics):
+
+| Metric | Baseline | Final (`ba26788`) | Change |
+| :--- | ---: | ---: | :--- |
+| **Homepage `/` JavaScript** | `303.8 KB` (original) | **`266.4 KB`** | **-12.3%** (`-26.6%` vs Phase 1) |
+| **Homepage `/` CSS** | `248.2 KB` (Phase 1) | **`122.6 KB`** (`19.25 KB` gzip) | **-50.6%** |
+| **Files Page CLS** | `0.789` (Phase 1) | **`0`** | **CLS eliminated** |
+| **Landing `/` Desktop FCP / LCP** | `124 ms` / `152 ms` | **`108 ms` / `136 ms`** | TBT `0 ms`, CLS `0`, Heap `1.67 MB` |
+| **Landing `/` Mobile (4× CPU)** | `372 ms` / `596 ms` | **`332 ms` / `556 ms`** | TBT `71 ms`, CLS `0`, Heap `1.66 MB` |
+
+Full benchmark tables, chat memory cycle checks, and production observations are documented in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+
+---
+
+## Project Structure
+
 ```text
-AI-Research-Assistant/
+Nexcript/
 ├── backend/
 │   ├── config/          # Env validation, MongoDB & Groq client config
-│   ├── controllers/     # Auth, upload, history, AI, quiz, flashcard, chat
-│   ├── middleware/      # JWT protect, error handler, Multer upload
+│   ├── controllers/     # Auth, upload, history, AI, translation, quiz, flashcard, chat
+│   ├── middleware/      # JWT protect, Multer upload, centralized error handler
 │   ├── models/          # User, Upload, Chat, QuizResult
 │   ├── routes/          # Express API routes
-│   ├── scripts/         # GridFS migration, duplicate-chat & unique-index checks
-│   ├── services/        # GridFS storage, AI, PDF, OCR, chunking
-│   ├── tests/           # Security & API automated tests
+│   ├── scripts/         # GridFS migration, duplicate-chat & index checks
+│   ├── services/        # GridFS storage, AI, PDF.js, Tesseract OCR, chunking
+│   ├── tests/           # Backend unit, security, PDF.js & OCR test suites (42 tests)
 │   ├── utils/           # Authz, safePath, fileValidation, aiHelpers, concurrency
-│   ├── .env.example
-│   ├── package.json
-│   └── server.js
+│   └── server.js        # Express app, Helmet, CORS, rate limiters, health/ready
 ├── frontend/
-│   ├── src/             # Pages, components, routes (lazy-loaded), API client
-│   ├── .env.example
-│   ├── package.json
-│   └── vercel.json      # SPA routing rewrite
-├── .gitignore
-├── README.md
+│   ├── public/          # Favicons, web manifest, og-image.png, robots.txt, sitemap.xml
+│   ├── scripts/         # Static prerender script (dist/index.html & dist/app.html)
+│   ├── src/
+│   │   ├── components/  # BrandLogo, Layout, Navbar, PrivateRoute, ErrorBoundary
+│   │   ├── context/     # ThemeContext (light/dark)
+│   │   ├── pages/       # LandingPage, Login, Register, Dashboard, Upload, Files, AI pages
+│   │   ├── routes/      # AppRoutes (lazy-loaded protected routes)
+│   │   ├── services/    # Axios client, per-user history cache, authService
+│   │   └── styles/      # theme.css, brand.css, landing.css, auth.css
+│   ├── tests/           # Playwright E2E & landing page tests (6 tests)
+│   └── vercel.json      # X-Robots-Tag noindex headers & /app.html rewrites
+├── docs/
+│   ├── assets/          # Official Neural N SVG logo
+│   ├── screenshots/     # Application screenshots
+│   ├── ARCHITECTURE.md  # System, extraction, AI, GridFS, caching & security docs
+│   ├── API.md           # Complete REST API reference
+│   └── PERFORMANCE.md   # Controlled benchmarks & optimization details
 └── render.yaml          # Render backend blueprint
 ```
 
 ---
 
-## Security & Document Privacy
-
-- All document, AI, chat, quiz, flashcard, and note endpoints require a valid `Bearer` JWT and enforce document ownership (`400` malformed ID, `404` nonexistent or unauthorized).
-- Files are validated by extension and magic bytes (`%PDF-`, PNG, JPEG) plus image dimension/pixel limits (`MAX_IMAGE_PIXELS=25000000`) and bounded OCR concurrency (`OCR_CONCURRENCY=1`).
-- Helmet security headers, strict production CORS (`FRONTEND_URL`), JSON body limits (`2mb`), and tiered rate limiters (global, auth, AI, upload) are enabled.
-
----
-
-## Local Development
+## Local Installation & Development
 
 ### Prerequisites
+- **Node.js** `>=22.13.0` and **npm**
+- **MongoDB Atlas** cluster (or local MongoDB instance)
+- **Groq API key**
 
-- Node.js `>=22.0.0` and npm
-- MongoDB Atlas connection string (`MONGO_URI`)
-- Groq API key (`GROQ_API_KEY`)
+### 1. Clone & Install
+```powershell
+git clone https://github.com/Prajin2k/Nexcript.git
+cd Nexcript
 
-### 1. Clone Repository
-
-```bash
-git clone https://github.com/Prajin2k/Ai_Research_Assistant.git
-cd Ai_Research_Assistant
-```
-
-### 2. Backend Setup
-
-```bash
 cd backend
-cp .env.example .env   # Fill in MONGO_URI, JWT_SECRET, GROQ_API_KEY
 npm ci
-npm run dev
+
+cd ..\frontend
+npm ci
 ```
 
-### 3. Frontend Setup
+### 2. Environment Variables
+Copy `.env.example` in both `backend/` and `frontend/` to `.env`:
 
-```bash
+**Backend (`backend/.env`):**
+
+| Variable | Purpose | Required | Placeholder Example |
+| :--- | :--- | :--- | :--- |
+| `PORT` | Express server port | Optional (`5000`) | `5000` |
+| `NODE_ENV` | Runtime mode (`development` / `production`) | Required | `development` |
+| `TRUST_PROXY` | Reverse proxy hops | Optional (`1`) | `1` |
+| `MONGO_URI` | MongoDB connection string | Required | `mongodb+srv://<user>:<password>@<cluster>.mongodb.net/<db>?retryWrites=true&w=majority` |
+| `JWT_SECRET` | Secret for signing `HS256` JWTs | Required | `replace-with-strong-random-secret` |
+| `GROQ_API_KEY` | Groq API key | Required | `gsk_replace-with-your-groq-api-key` |
+| `FRONTEND_URL` | Allowed CORS origin(s), no trailing slash | Required | `http://localhost:5173` |
+| `STORAGE_BACKEND` | `gridfs` (recommended) or `local` | Optional (`gridfs`) | `gridfs` |
+| `OCR_CONCURRENCY` | Max concurrent Tesseract workers | Optional (`1`) | `1` |
+| `MAX_IMAGE_PIXELS` | Max image pixel count before OCR | Optional (`12000000`) | `12000000` |
+
+> **MongoDB URI Encoding Note:** Special characters in MongoDB credentials must be percent-encoded (for example, encode `@` in a password as `%40`). An unencoded `@` in the password causes `Invalid connection string` errors.
+
+**Frontend (`frontend/.env`):**
+
+| Variable | Purpose | Required | Placeholder Example |
+| :--- | :--- | :--- | :--- |
+| `VITE_API_URL` | Backend origin (no trailing slash; `/api` is appended) | Required in prod builds | `http://localhost:5000` |
+
+### 3. Run Locally
+```powershell
+# Terminal 1 — Backend (http://localhost:5000)
+cd backend
+npm run dev
+
+# Terminal 2 — Frontend (http://localhost:5173)
 cd frontend
-cp .env.example .env   # Optional locally; DEV defaults to http://localhost:5000
-npm ci
 npm run dev
 ```
 
-## Production Deployment
+---
 
-### MongoDB Atlas & GridFS
+## Testing & Quality Assurance
 
-- Provision a MongoDB Atlas cluster and configure `MONGO_URI`.
-- Check for duplicate chats and preview local-to-GridFS migration before running any write scripts:
-  ```bash
-  cd backend
-  npm run db:check-duplicate-chats
-  npm run migrate:gridfs:dry
-  ```
-
-### Backend (Render)
-
-- **Root Directory:** `backend` (or deploy via `render.yaml`)
-- **Runtime:** Node.js 22
-- **Build Command:** `npm ci`
-- **Start Command:** `npm start`
-- **Health Check Path:** `/api/health` (`GET /api/ready` checks database connectivity)
-- **Required Env Vars:** `NODE_ENV=production`, `TRUST_PROXY=1`, `STORAGE_BACKEND=gridfs`, `OCR_CONCURRENCY=1`, `MAX_IMAGE_PIXELS=25000000`, `MONGO_URI`, `JWT_SECRET`, `GROQ_API_KEY`, `FRONTEND_URL`
-
-### Frontend (Vercel)
-
-- **Root Directory:** `frontend`
-- **Framework Preset:** Vite
-- **Build Command:** `npm run build`
-- **Output Directory:** `dist`
-- **SPA Routing:** Configured in `frontend/vercel.json`
-- **Required Env Var:** `VITE_API_URL` (Render backend URL without trailing slash; `/api` is appended automatically)
+| Check | Command | Scope & Notes | Result |
+| :--- | :--- | :--- | :--- |
+| **Backend Unit & Security** | `cd backend; npm test` | 11 suites (auth, IDOR, AI helpers, PDF.js single/multi/scanned/0-byte/corrupt, Tesseract corrupt JPEG, path traversal) with mocked DB/AI | **42/42 passed** |
+| **Frontend Lint** | `cd frontend; npm run lint` | ESLint across `frontend/src` | **Passed** |
+| **Frontend Build & Prerender** | `cd frontend; npm run build` | Vite production bundle + `scripts/prerender.mjs` (`dist/index.html` + `dist/app.html`) | **Passed** |
+| **Playwright E2E & Landing** | `cd frontend; npm run test:e2e` | Mocked `/api/**` E2E + public landing page + `robots` metadata checks | **6/6 passed** |
+| **Local Live DB/Groq Integration** | `node server.js` | Real MongoDB + Groq end-to-end | **Blocked locally** (local `backend/.env` `MONGO_URI` contains an unencoded `@` in credentials) |
 
 ---
 
-## Testing & Verification Commands
+## Production Deployment & Known Limitations
 
-```bash
-# Backend unit & security tests (mocked DB/AI)
-cd backend && npm test
-
-# Frontend lint & production build
-cd frontend && npm run lint && npm run build
-```
-
----
-
-## Known Limitations
-
-- **Scanned PDFs:** `pdfjs-dist` extracts selectable text only; image-only scanned PDFs do not run automatic PDF-to-image OCR.
-- **Pending Verification:** Automated Playwright browser E2E tests and 512MB Linux container OCR stress tests are pending execution in a Linux/browser environment.
-- **Backend Dependency Advisory:** `pdfjs-dist` (`5.7.284`) has an upstream viewer advisory (`GHSA-hq66-cqwq-w95j`); upgrading to `6.x` is a breaking major change.
+- **Frontend (Vercel):** Deployed at **https://nexcript.vercel.app/**. `vite build && node scripts/prerender.mjs` serves prerendered HTML at `/` (`index, follow`) and `app.html` (`X-Robots-Tag: noindex, nofollow`) for `/login`, `/register`, and all private routes.
+- **Backend (Render):** Deployed at **https://ai-research-assistant-api-2izf.onrender.com/** (`GET /api/health` → `200`, `GET /api/ready` → `200 {"status":"ready","database":"connected"}`).
+- **Known Limitations:**
+  - **Render Free-Tier Cold Starts:** Initial backend requests after inactivity incur wake-up latency (~19–30 s observed; varies by container state).
+  - **Scanned PDFs:** `pdfjs-dist` extracts selectable text only; image-only scanned PDFs do not run automatic PDF-to-image OCR.
+  - **File & Context Limits:** Uploads are capped at `10 MB`, PDF extraction at `150` pages, and AI context windows are bounded (`7,000` chars per summary chunk, `18,000` chars for chat).
+  - **External AI Dependency:** Subject to Groq API rate limits and availability; AI outputs should be verified against source documents.
 
 ---
 
-## Author
+## Developer Attribution
 
-**Prajin M** — Software & AI Developer  
-Portfolio: https://prajindev.vercel.app/  
-GitHub: https://github.com/Prajin2k
+Developed independently by **Prajin M** — Software & AI Developer.
+
+- **Portfolio:** [https://prajindev.vercel.app/](https://prajindev.vercel.app/)
+- **GitHub:** [https://github.com/Prajin2k](https://github.com/Prajin2k)
+- **LinkedIn:** [https://www.linkedin.com/in/prajin2k/](https://www.linkedin.com/in/prajin2k/)

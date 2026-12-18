@@ -1,0 +1,131 @@
+# Nexcript API Reference
+
+Base URL:
+- Local development: `http://localhost:5000/api`
+- Production (Render): `https://ai-research-assistant-api-2izf.onrender.com/api`
+
+All protected endpoints require `Authorization: Bearer <token>`. Malformed MongoDB `ObjectId` parameters return `400`, and nonexistent or unowned resources return `404`.
+
+---
+
+## Health & Readiness
+
+| Method | Endpoint | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/health` | Public | Liveness probe (`200 {"status":"ok"}`) |
+| `GET` | `/api/ready` | Public | Readiness probe checking MongoDB connection (`200` connected / `503` disconnected) |
+
+---
+
+## Authentication (`/api/auth`)
+
+Rate limit: `25` requests / 15 min.
+
+### `POST /api/auth/register`
+- **Purpose:** Register a new user (server enforces `role: "student"`).
+- **Body (JSON):** `{ "name": "string", "email": "string", "password": "string" }`
+- **Responses:** `201` with user info (password hash excluded); `400` validation error / duplicate email.
+
+### `POST /api/auth/login`
+- **Purpose:** Authenticate user and issue a `7d` JWT.
+- **Body (JSON):** `{ "email": "string", "password": "string" }`
+- **Responses:** `200` `{ token, user }`; `400`/`401` invalid credentials.
+
+---
+
+## Document Upload & File Access (`/api/upload`)
+
+Rate limit: `20` requests / 15 min.
+
+### `POST /api/upload/pdf`
+- **Purpose:** Upload a PDF, PNG, JPG, or JPEG (`<= 10 MB`), validate extension & magic bytes, extract text (`PDF.js` or `Tesseract OCR`), store binary in GridFS (or local), and create an `Upload` record.
+- **Auth:** Required (`Bearer` JWT).
+- **Upload Format:** `multipart/form-data` with field name `pdf`.
+- **Responses:**
+  - `201` `{ message, upload, warning? }`
+  - `400` empty file, unsupported/spoofed file type, corrupted PDF, or oversized image dimensions/pixels
+  - `503` OCR queue full (`MAX_OCR_QUEUE=5`)
+  - `504` OCR timeout (`45s`)
+
+### `GET /api/upload/file/:id`
+- **Purpose:** Stream the authenticated user's uploaded file from GridFS (or local storage) for private preview or download.
+- **Auth:** Required (`Bearer` JWT + ownership check).
+- **Query Params:** `?download=1` sets `Content-Disposition: attachment`.
+- **Responses:** `200` binary stream; `400` invalid ID; `404` not found / not owned.
+
+### `POST /api/upload/save-notes`
+- **Purpose:** Save user notes associated with a document.
+- **Auth:** Required (`Bearer` JWT).
+
+---
+
+## History & File Management (`/api/history`)
+
+### `GET /api/history`
+- **Purpose:** List the authenticated user's uploaded documents sorted newest-first (excludes `extractedText` via `.select("-extractedText")` and uses `.lean()`).
+- **Auth:** Required (`Bearer` JWT).
+- **Query Params (optional):** `page` (`>= 1`), `limit` (`1..100`, default `20`). When omitted, returns the full metadata array for backward compatibility.
+- **Responses:** `200` array of upload metadata objects.
+
+### `DELETE /api/history/:id`
+- **Purpose:** Delete an owned upload, its GridFS/local binary, and all associated `Chat` and `QuizResult` records.
+- **Auth:** Required (`Bearer` JWT + ownership check).
+- **Responses:** `200` `{ message: "File deleted successfully" }`; `400`/`404`.
+
+---
+
+## AI Summaries & Translation (`/api/ai`)
+
+Rate limit: `40` requests / 15 min.
+
+### `POST /api/ai/summary/:id`
+- **Purpose:** Return cached `upload.summary` or generate a new chunked summary via Groq and persist it.
+- **Auth:** Required (`Bearer` JWT + ownership check).
+- **Responses:** `200` `{ summary }`; `400` no readable text; `429` AI rate limit; `504` AI timeout.
+
+### `POST /api/ai/translate`
+- **Purpose:** Translate summary text into an allowlisted target language via Groq.
+- **Auth:** Required (`Bearer` JWT).
+- **Body (JSON):** `{ "text": "string", "language": "string" }`
+- **Responses:** `200` `{ translation }`; `400` unsupported language or invalid input.
+
+---
+
+## Document Chat (`/api/chat`)
+
+Rate limit: `40` requests / 15 min.
+
+### `GET /api/chat/:id`
+- **Purpose:** Retrieve persisted conversation messages for an owned document (`Chat.findOne(...).select("messages").lean()`).
+- **Auth:** Required (`Bearer` JWT + ownership check).
+- **Responses:** `200` array of `{ sender, text }` messages (empty array if no chat yet).
+
+### `POST /api/chat/:id`
+- **Purpose:** Answer a user question grounded in `upload.extractedText` (supports Research Assistant and Resume Reviewer modes) and atomically persist the turn.
+- **Auth:** Required (`Bearer` JWT + ownership check).
+- **Body (JSON):** `{ "question": "string" }` (`<= 2000` chars).
+- **Responses:** `200` `{ answer }`; `400` empty/oversized question or no readable text; `429`/`504`.
+
+---
+
+## Quizzes & Flashcards (`/api/quiz`, `/api/quiz-results`, `/api/flashcards`)
+
+### `GET /api/quiz/:id`
+- **Purpose:** Generate a 5-question MCQ quiz from the owned document (`aiLimiter`).
+- **Auth:** Required (`Bearer` JWT + ownership check).
+- **Query Params:** `?difficulty=easy|moderate|hard`.
+- **Responses:** `200` `{ difficulty, quiz: [...] }`.
+
+### `POST /api/quiz-results/save`
+- **Purpose:** Validate and persist a completed quiz score (`score`, `total`, `percentage`, `fileId`) in `QuizResult`.
+- **Auth:** Required (`Bearer` JWT).
+- **Responses:** `201` saved `QuizResult`.
+
+### `POST /api/quiz-automation/result`
+- **Purpose:** Authenticated placeholder route (external webhook removed; returns `200` disabled notice).
+- **Auth:** Required (`Bearer` JWT).
+
+### `GET /api/flashcards/:id`
+- **Purpose:** Return cached `upload.flashcards` or generate and persist a 10-card deck via Groq (`aiLimiter`).
+- **Auth:** Required (`Bearer` JWT + ownership check).
+- **Responses:** `200` `{ flashcards: [...] }`.
