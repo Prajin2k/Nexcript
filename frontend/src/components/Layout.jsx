@@ -2,7 +2,9 @@ import { Link, useLocation } from "react-router-dom";
 import Navbar from "./Navbar";
 import BrandLogo from "./BrandLogo";
 import AttributionFooter from "./AttributionFooter";
-import { useLayoutEffect, useState } from "react";
+import { lazy, Suspense, useLayoutEffect, useState } from "react";
+
+const DeferredToastContainer = lazy(() => import("./DeferredToastContainer"));
 
 function Layout({ children }) {
   const location = useLocation();
@@ -107,6 +109,9 @@ function Layout({ children }) {
           <Navbar setSidebarOpen={setSidebarOpen} />
           <div className="mt-4 flex-grow-1">{children}</div>
           <AttributionFooter className="mt-5 pt-3" />
+          <Suspense fallback={null}>
+            <DeferredToastContainer />
+          </Suspense>
         </div>
       </div>
     </div>

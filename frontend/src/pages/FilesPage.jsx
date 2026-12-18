@@ -244,7 +244,32 @@ const filteredFiles = useMemo(() => {
 
       {loading ? (
 
-        <BrandLoader label="Loading your files..." minHeight="40vh" />
+        <div className="row" aria-busy="true" aria-label="Loading your files">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div className="col-lg-4 col-md-6 mb-5" key={idx}>
+              <div
+                className="border-0 shadow h-100 nx-card p-3 d-flex flex-column justify-content-between"
+                style={{ borderRadius: "20px", minHeight: "460px" }}
+              >
+                <div
+                  className="rounded"
+                  style={{
+                    height: "180px",
+                    background: "rgba(255,255,255,0.05)",
+                    border: "1px solid rgba(255,255,255,0.08)",
+                  }}
+                />
+                {idx === 0 && (
+                  <BrandLoader label="Loading your files..." size="sm" />
+                )}
+                <div
+                  className="rounded"
+                  style={{ height: "42px", background: "rgba(255,255,255,0.04)" }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
 
       ) : (
 

@@ -1,9 +1,11 @@
-import { useLayoutEffect, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import BrandLogo from "../components/BrandLogo";
 import AttributionFooter from "../components/AttributionFooter";
 import { toast } from "react-toastify";
 import { registerUser } from "../services/authService";
+
+const DeferredToastContainer = lazy(() => import("../components/DeferredToastContainer"));
 export default function Register() {
 
   const navigate = useNavigate();
@@ -325,6 +327,10 @@ export default function Register() {
         </div>
 
       </div>
+
+      <Suspense fallback={null}>
+        <DeferredToastContainer />
+      </Suspense>
 
     </div>
 

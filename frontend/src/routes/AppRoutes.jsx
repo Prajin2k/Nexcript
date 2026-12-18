@@ -1,10 +1,11 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Routes, Route } from "react-router-dom";
-import Layout from "../components/Layout";
 import PrivateRoute from "../components/PrivateRoute";
 import ErrorBoundary from "../components/ErrorBoundary";
 import { BrandLoader } from "../components/BrandLogo";
 import LandingPage from "../pages/LandingPage";
+
+const Layout = lazy(() => import("../components/Layout"));
 
 const Dashboard = lazy(() => import("../pages/Dashboard"));
 const Login = lazy(() => import("../pages/Login"));

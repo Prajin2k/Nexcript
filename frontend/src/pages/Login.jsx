@@ -1,9 +1,11 @@
-import { useLayoutEffect, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useState } from 'react';
 import { toast } from "react-toastify";
 import { Link, useNavigate } from 'react-router-dom';
 import BrandLogo from "../components/BrandLogo";
 import AttributionFooter from "../components/AttributionFooter";
 import { loginUser } from "../services/authService";
+
+const DeferredToastContainer = lazy(() => import("../components/DeferredToastContainer"));
 export default function Login() {
 
   const navigate = useNavigate();
@@ -297,6 +299,10 @@ onBlur={(e) => {
         </div>
 
       </div>
+
+      <Suspense fallback={null}>
+        <DeferredToastContainer />
+      </Suspense>
 
     </div>
 
