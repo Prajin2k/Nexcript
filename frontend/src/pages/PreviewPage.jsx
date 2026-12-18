@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { useNavigate, useParams } from "react-router-dom";
-import API, { fetchAuthenticatedFileBlobUrl } from "../services/api";
+import { fetchAuthenticatedFileBlobUrl, fetchHistory } from "../services/api";
 import { BrandLoader } from "../components/BrandLogo";
 
 function PreviewPage() {
@@ -17,10 +17,14 @@ function PreviewPage() {
     let active = true;
     let currentUrl = null;
 
+    const controller = new AbortController();
+
     const fetchFile = async () => {
       try {
-        const response = await API.get("/history");
-        const selectedFile = response.data.find((item) => item._id === id);
+        const historyData = await fetchHistory({ signal: controller.signal });
+        const selectedFile = (Array.isArray(historyData) ? historyData : []).find(
+          (item) => item._id === id
+        );
 
         if (!active) return;
 
@@ -59,6 +63,7 @@ function PreviewPage() {
 
     return () => {
       active = false;
+      controller.abort();
       if (currentUrl) {
         URL.revokeObjectURL(currentUrl);
       }

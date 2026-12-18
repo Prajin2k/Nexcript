@@ -1,9 +1,9 @@
-import { useEffect, useState }from "react";
-import API from "../services/api";
+import { useEffect, useMemo, useState } from "react";
+import { fetchHistory } from "../services/api";
 import { toast } from "react-toastify";
 import BrandLogo from "../components/BrandLogo";
 
-import { useNavigate }from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 function Dashboard() {
 
@@ -12,29 +12,26 @@ function Dashboard() {
     useState([]);
 
   useEffect(() => {
+    const controller = new AbortController();
 
     const fetchFiles = async () => {
-
       try {
-
-        const response = await API.get("/history");
-
-        setFiles(response.data);
-
-      } catch {
-
-        toast.error("Failed to load dashboard files");
+        const data = await fetchHistory({ signal: controller.signal });
+        setFiles(Array.isArray(data) ? data : []);
+      } catch (err) {
+        if (err?.name !== "CanceledError" && err?.code !== "ERR_CANCELED") {
+          toast.error("Failed to load dashboard files");
+        }
       }
     };
 
     fetchFiles();
-
+    return () => controller.abort();
   }, []);
 
-  const recentFiles =
-    files.slice(0, 5);
+  const recentFiles = useMemo(() => files.slice(0, 5), [files]);
 
-  const features = [
+  const features = useMemo(() => [
 
     {
       title: "AI Flashcards",
@@ -75,7 +72,7 @@ function Dashboard() {
 
       path: "/select-file/chat",
     },
-  ];
+  ], [files.length]);
 
   return (
 

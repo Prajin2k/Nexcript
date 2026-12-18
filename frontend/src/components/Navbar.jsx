@@ -2,6 +2,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { FaBars, FaMoon, FaSun } from "react-icons/fa";
 import { useTheme } from "../context/ThemeContext";
 import BrandLogo from "./BrandLogo";
+import { clearApiCache } from "../services/api";
 
 function Navbar({ setSidebarOpen }) {
   const navigate = useNavigate();
@@ -15,6 +16,7 @@ function Navbar({ setSidebarOpen }) {
   }
 
   const logoutHandler = () => {
+    clearApiCache();
     localStorage.removeItem("token");
     localStorage.removeItem("userInfo");
     navigate("/login", { replace: true });

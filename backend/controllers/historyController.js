@@ -23,7 +23,8 @@ export const getUploads = async (req, res) => {
       query.skip((pageRaw - 1) * limit).limit(limit);
     }
 
-    const uploads = await query;
+    const uploads =
+      typeof query.lean === "function" ? await query.lean() : await query;
 
     return res.status(200).json(uploads);
   } catch (error) {

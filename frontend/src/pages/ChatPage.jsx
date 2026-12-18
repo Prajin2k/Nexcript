@@ -1,10 +1,48 @@
-import { useState, useEffect, useRef } from "react";
+import { memo, useState, useEffect, useRef } from "react";
 import { toast } from "react-toastify";
 import { FaPaperPlane, FaMicrophone } from "react-icons/fa";
 import { useNavigate, useParams } from "react-router-dom";
 import API from "../services/api";
 import ReactMarkdown from "react-markdown";
 import BrandLogo from "../components/BrandLogo";
+
+const ChatMessageItem = memo(function ChatMessageItem({ msg }) {
+  const isUser = msg.sender === "user";
+  return (
+    <div
+      className={`d-flex mb-3 ${
+        isUser ? "justify-content-end" : "justify-content-start"
+      }`}
+    >
+      <div style={{ maxWidth: "75%" }}>
+        <div
+          style={{
+            background: isUser
+              ? "linear-gradient(90deg,#38bdf8,#2563eb)"
+              : "var(--nx-card-alt)",
+            color: isUser ? "white" : "var(--nx-text)",
+            padding: "12px",
+            borderRadius: "12px",
+            boxShadow: "0 2px 5px rgba(0,0,0,0.1)",
+          }}
+        >
+          <ReactMarkdown>{msg.text}</ReactMarkdown>
+        </div>
+
+        <div
+          style={{
+            fontSize: "12px",
+            marginTop: "5px",
+            color: "gray",
+            textAlign: isUser ? "right" : "left",
+          }}
+        >
+          {msg.time}
+        </div>
+      </div>
+    </div>
+  );
+});
 
 function ChatPage() {
   const { id } = useParams();
@@ -35,16 +73,23 @@ setListening] =
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
+
     const fetchChatHistory = async () => {
       try {
-        const response = await API.get(`/chat/${id}`);
-        setMessages(response.data);
+        const response = await API.get(`/chat/${id}`, {
+          signal: controller.signal,
+        });
+        setMessages(Array.isArray(response.data) ? response.data : []);
       } catch (error) {
-        toast.error(error.response?.data?.message || "Failed to load chat history");
+        if (error?.name !== "CanceledError" && error?.code !== "ERR_CANCELED") {
+          toast.error(error.response?.data?.message || "Failed to load chat history");
+        }
       }
     };
 
     fetchChatHistory();
+    return () => controller.abort();
   }, [id]);
   useEffect(() => {
 
@@ -223,69 +268,7 @@ const startListening = () => {
       >
 
         {messages.map((msg, index) => (
-
-          <div
-            key={index}
-            className={`d-flex mb-3 ${
-              msg.sender === "user"
-                ? "justify-content-end"
-                : "justify-content-start"
-            }`}
-          >
-
-            <div
-              style={{
-                maxWidth: "75%",
-              }}
-            >
-
-              <div
-                style={{
-                  background:
-                    msg.sender === "user"
-                     ? "linear-gradient(90deg,#38bdf8,#2563eb)"
-                      : "var(--nx-card-alt)",
-
-                  color:
-                    msg.sender === "user"
-                      ? "white"
-                     : "var(--nx-text)",
-
-                  padding: "12px",
-
-                  borderRadius: "12px",
-
-                  boxShadow:
-                    "0 2px 5px rgba(0,0,0,0.1)",
-                }}
-              >
-
-                <ReactMarkdown>{msg.text}</ReactMarkdown>
-
-              </div>
-
-              <div
-                style={{
-                  fontSize: "12px",
-
-                  marginTop: "5px",
-
-                  color: "gray",
-
-                  textAlign:
-                    msg.sender === "user"
-                      ? "right"
-                      : "left",
-                }}
-              >
-
-                {msg.time}
-
-              </div>
-
-            </div>
-
-          </div>
+          <ChatMessageItem key={msg._id || index} msg={msg} />
         ))}
 
         {/* LOADING */}

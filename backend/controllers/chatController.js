@@ -197,7 +197,11 @@ export const getChatHistory = async (req, res) => {
     const upload = await findOwnedUpload(id, req.user._id, res);
     if (!upload) return;
 
-    const chat = await Chat.findOne({ fileId: upload._id });
+    const chatQuery = Chat.findOne({ fileId: upload._id });
+    const chat =
+      chatQuery && typeof chatQuery.lean === "function"
+        ? await chatQuery.select("messages").lean()
+        : await chatQuery;
 
     if (!chat) {
       return res.status(200).json([]);

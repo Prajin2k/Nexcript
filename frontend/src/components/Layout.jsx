@@ -100,8 +100,6 @@ function Layout({ children }) {
           className="flex-grow-1 p-4 d-flex flex-column"
           style={{
             background: "var(--nx-bg)",
-            backgroundSize: "cover",
-            backgroundAttachment: "fixed",
             color: "var(--nx-text)",
             minHeight: "100vh",
           }}

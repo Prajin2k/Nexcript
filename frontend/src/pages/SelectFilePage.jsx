@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { useNavigate, useParams } from "react-router-dom";
-import API from "../services/api";
+import { fetchHistory } from "../services/api";
 import { BrandLoader } from "../components/BrandLogo";
 
 const VALID_FEATURES = new Set(["summary", "quiz", "chat", "flashcards"]);
@@ -26,16 +26,17 @@ function SelectFilePage() {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
 
-    API.get("/history")
-      .then((response) => {
+    fetchHistory({ force: reloadKey > 0, signal: controller.signal })
+      .then((data) => {
         if (active) {
-          setFiles(Array.isArray(response.data) ? response.data : []);
+          setFiles(Array.isArray(data) ? data : []);
           setError("");
         }
       })
       .catch((err) => {
-        if (active) {
+        if (active && err?.name !== "CanceledError" && err?.code !== "ERR_CANCELED") {
           const msg =
             err.response?.data?.message || "Failed to load uploaded files.";
           setError(msg);
@@ -48,6 +49,7 @@ function SelectFilePage() {
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, [reloadKey]);
 

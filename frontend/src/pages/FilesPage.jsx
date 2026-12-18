@@ -1,15 +1,40 @@
-import { useEffect, useState } from "react";
-import API, { fetchAuthenticatedFileBlobUrl } from "../services/api";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import API, { fetchAuthenticatedFileBlobUrl, fetchHistory } from "../services/api";
 import { BrandLoader } from "../components/BrandLogo";
 
 function AuthThumbnail({ fileId, title }) {
   const [src, setSrc] = useState(null);
+  const [shouldLoad, setShouldLoad] = useState(false);
+  const containerRef = useRef(null);
 
   useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setShouldLoad(true);
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldLoad(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "200px" }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!shouldLoad) return undefined;
     let active = true;
     let objectUrl = null;
+    const controller = new AbortController();
 
-    fetchAuthenticatedFileBlobUrl(fileId)
+    fetchAuthenticatedFileBlobUrl(fileId, { signal: controller.signal })
       .then(({ url }) => {
         if (!active) {
           URL.revokeObjectURL(url);
@@ -24,13 +49,15 @@ function AuthThumbnail({ fileId, title }) {
 
     return () => {
       active = false;
+      controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [fileId]);
+  }, [fileId, shouldLoad]);
 
   if (!src) {
     return (
       <div
+        ref={containerRef}
         className="d-flex justify-content-center align-items-center rounded"
         style={{
           height: "180px",
@@ -38,15 +65,20 @@ function AuthThumbnail({ fileId, title }) {
           border: "1px solid rgba(255,255,255,0.08)",
         }}
       >
-        <span style={{ color: "#94a3b8" }}>Preview unavailable</span>
+        <span style={{ color: "#94a3b8" }}>
+          {shouldLoad ? "Preview unavailable" : "Loading preview..."}
+        </span>
       </div>
     );
   }
 
   return (
     <img
+      ref={containerRef}
       src={src}
       alt={title}
+      loading="lazy"
+      decoding="async"
       className="img-fluid rounded"
       style={{
         height: "180px",
@@ -98,35 +130,30 @@ const deleteFile = async (id) => {
 
   // FETCH FILES
 
+    const deferredSearch = useDeferredValue(search);
+
     useEffect(() => {
+        const controller = new AbortController();
 
         const fetchFiles = async () => {
-
             try {
-                const response = await API.get("/history");
-
-                setFiles(response.data);
-
+                const data = await fetchHistory({ signal: controller.signal });
+                setFiles(Array.isArray(data) ? data : []);
                 setLoading(false);
-
-            } catch {
-
-                toast.error("Failed to load files");
-
-                setLoading(false);
+            } catch (err) {
+                if (err?.name !== "CanceledError" && err?.code !== "ERR_CANCELED") {
+                    toast.error("Failed to load files");
+                    setLoading(false);
+                }
             }
         };
         fetchFiles();
+        return () => controller.abort();
     }, []);
-const filteredFiles =
-  files.filter((file) =>
-
-    file.title
-      .toLowerCase()
-      .includes(
-        search.toLowerCase()
-      )
-  );
+const filteredFiles = useMemo(() => {
+  const q = deferredSearch.toLowerCase();
+  return files.filter((file) => file.title.toLowerCase().includes(q));
+}, [files, deferredSearch]);
   return (
 
     <div className="container-fluid px-lg-4 px-2">

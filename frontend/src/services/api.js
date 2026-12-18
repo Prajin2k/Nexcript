@@ -25,7 +25,26 @@ const API = axios.create({
   timeout: 90000, // Accommodate Render Free cold starts & multi-chunk AI calls
 });
 
-// Attach Bearer JWT automatically on every request
+// Bounded, per-user GET cache & in-flight deduplication
+const CACHE_TTL_MS = 30_000;
+const MAX_CACHE_ENTRIES = 20;
+const responseCache = new Map();
+const inFlightGets = new Map();
+
+const getTokenScope = () => {
+  try {
+    return localStorage.getItem("token") || "anon";
+  } catch {
+    return "anon";
+  }
+};
+
+export const clearApiCache = () => {
+  responseCache.clear();
+  inFlightGets.clear();
+};
+
+// Attach Bearer JWT automatically on every request & invalidate cache on mutations
 API.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem("token");
@@ -33,6 +52,12 @@ API.interceptors.request.use(
       config.headers = config.headers || {};
       config.headers.Authorization = `Bearer ${token}`;
     }
+
+    const method = (config.method || "get").toLowerCase();
+    if (method !== "get") {
+      clearApiCache();
+    }
+
     return config;
   },
   (error) => Promise.reject(error)
@@ -49,6 +74,7 @@ API.interceptors.response.use(
       requestUrl.includes("/auth/register");
 
     if (status === 401 && !isAuthAttempt) {
+      clearApiCache();
       localStorage.removeItem("token");
       localStorage.removeItem("userInfo");
       if (
@@ -65,16 +91,53 @@ API.interceptors.response.use(
 );
 
 /**
+ * Fetches `/history` with per-user bounded caching (30s) and in-flight deduplication.
+ * Prevents redundant `/history` calls when navigating between Dashboard, Files, Preview, and SelectFile.
+ */
+export const fetchHistory = async ({ force = false, signal } = {}) => {
+  const scope = getTokenScope();
+  const cacheKey = `${scope}:/history`;
+
+  if (!force) {
+    const cached = responseCache.get(cacheKey);
+    if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
+      return cached.data;
+    }
+
+    const existingPromise = inFlightGets.get(cacheKey);
+    if (existingPromise) {
+      return existingPromise;
+    }
+  }
+
+  const reqPromise = API.get("/history", { signal })
+    .then((res) => {
+      if (responseCache.size >= MAX_CACHE_ENTRIES) {
+        const oldestKey = responseCache.keys().next().value;
+        responseCache.delete(oldestKey);
+      }
+      responseCache.set(cacheKey, { data: res.data, ts: Date.now() });
+      return res.data;
+    })
+    .finally(() => {
+      inFlightGets.delete(cacheKey);
+    });
+
+  inFlightGets.set(cacheKey, reqPromise);
+  return reqPromise;
+};
+
+/**
  * Fetches a protected file via authenticated request and returns an object URL.
  * Caller MUST revoke the URL with URL.revokeObjectURL when no longer needed.
  */
 export const fetchAuthenticatedFileBlobUrl = async (
   fileId,
-  { download = false } = {}
+  { download = false, signal } = {}
 ) => {
   const response = await API.get(
     `/upload/file/${fileId}${download ? "?download=1" : ""}`,
-    { responseType: "blob" }
+    { responseType: "blob", signal }
   );
   return {
     url: URL.createObjectURL(response.data),
