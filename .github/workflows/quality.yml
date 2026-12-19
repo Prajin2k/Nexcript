@@ -1,0 +1,75 @@
+name: Nexcript quality
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      VITE_API_URL: http://127.0.0.1:5000/api
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            backend/embedding-runtime/package-lock.json
+            frontend/package-lock.json
+      - name: Inspect tracked files
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git diff --check "${BASE:-HEAD^}" HEAD
+          if git grep -IlE '(ghp_[[:alnum:]]{20}|gsk_[[:alnum:]]{20}|mongodb\+srv://[^< ]+:[^< ]+@|BEGIN [A-Z ]*PRIVATE KEY|sk-[[:alnum:]]{20})' -- ':!*.yml'; then exit 1; fi
+      - name: Install and audit
+        run: |
+          for dir in backend frontend backend/embedding-runtime; do
+            (cd "$dir" && npm ci --ignore-scripts && npm audit --audit-level=high)
+          done
+          cd frontend
+          npx --no-install playwright install --with-deps chromium
+      - name: Test backend, tool guards and retrieval
+        working-directory: backend
+        run: |
+          npm test
+          npm run typecheck
+          npm run evaluate
+          node -e 'for(const r of require("./evaluation/results.json").results)if(r.held.plain.recallAt3<0.9||r.abstentions<4||r.validatedReferences!==r.references)process.exit(1)'
+      - name: Start disposable dependencies
+        run: |
+          docker run -d --name nx-db --network host mongo:7.0.24 --replSet rsTest --bind_ip 127.0.0.1 --port 27288
+          docker run -d --network host redis:7.4.7 redis-server --bind 127.0.0.1 --port 16379 --maxmemory-policy noeviction
+          timeout 60 bash -c 'until docker exec nx-db mongosh --quiet --port 27288 --eval "db.adminCommand({ping:1})"; do sleep 2; done'
+          docker exec nx-db mongosh --quiet --port 27288 --eval 'rs.initiate({_id:"rsTest",members:[{_id:0,host:"127.0.0.1:27288"}]})'
+          sleep 5
+      - run: npm run test:integration
+        working-directory: backend
+      - name: Check browser flows
+        working-directory: frontend
+        run: |
+          npm run lint
+          npm run build
+          node scripts/serve-test.cjs &
+          server=$!
+          trap 'kill "$server"' EXIT
+          npm run test:e2e -- --workers=2
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: synthetic-test-results
+          retention-days: 3
+          path: |
+            frontend/test-results
+            backend/evaluation/results.json
