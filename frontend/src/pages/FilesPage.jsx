@@ -3,7 +3,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import API, { fetchAuthenticatedFileBlobUrl, fetchHistory } from "../services/api";
 import { BrandLoader } from "../components/BrandLogo";
 
-function AuthThumbnail({ fileId, title }) {
+function AuthThumbnail({ fileId, title, generated }) {
   const [src, setSrc] = useState(null);
   const [shouldLoad, setShouldLoad] = useState(false);
   const containerRef = useRef(null);
@@ -35,7 +35,7 @@ function AuthThumbnail({ fileId, title }) {
     let objectUrl = null;
     const controller = new AbortController();
 
-    fetchAuthenticatedFileBlobUrl(fileId, { signal: controller.signal })
+    (generated ? API.get(`/documents/${fileId}/thumbnail`,{signal:controller.signal,responseType:"blob"}).then(r=>({url:URL.createObjectURL(r.data)})) : fetchAuthenticatedFileBlobUrl(fileId, { signal: controller.signal }))
       .then(({ url }) => {
         if (!active) {
           URL.revokeObjectURL(url);
@@ -53,7 +53,7 @@ function AuthThumbnail({ fileId, title }) {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [fileId, shouldLoad]);
+  }, [fileId, shouldLoad,generated]);
 
   if (!src) {
     return (
@@ -337,9 +337,9 @@ onMouseLeave={(e) => {
 
 <div className="text-center mb-3">
 
-  {file.fileType === "image" ? (
+  {file.fileType === "image" || file.processing?.hasThumbnail ? (
 
-    <AuthThumbnail fileId={file._id} title={file.title} />
+    <AuthThumbnail generated={file.processing?.hasThumbnail} fileId={file._id} title={file.title} />
 
   ) : (
 

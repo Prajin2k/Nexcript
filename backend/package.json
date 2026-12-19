@@ -13,15 +13,19 @@
     "migrate:gridfs:dry": "node scripts/migrateUploadsToGridFS.js --dry-run",
     "db:check-duplicate-chats": "node scripts/checkDuplicateChats.js",
     "typecheck": "tsc --noEmit",
-    "test:integration": "node --test integration/*.test.js"
+    "test:integration": "node --test integration/*.test.js",
+    "worker": "node worker.js"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "bcryptjs": "^3.0.3",
+    "bullmq": "^6.9.0",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "express-rate-limit": "^8.5.2",
     "helmet": "^8.1.0",
+    "ioredis": "^5.11.1",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.6.2",
     "multer": "^2.1.1",
@@ -32,6 +36,7 @@
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
+    "pdf-lib": "^1.17.1",
     "typescript": "^5.9.3"
   }
 }

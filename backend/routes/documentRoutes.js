@@ -1,3 +1,4 @@
+import { control } from "../services/jobs.js";
 import { Router } from "express";
 import { protect } from "../middleware/authMiddleware.js";
 import { paged, ownedId, validate } from "../middleware/validate.js";
@@ -47,6 +48,20 @@ router.patch("/:id", ownedId, validate("rename"), async (req, res) => {
   ).select(metadata);
   if (!doc) return res.status(404).json({ message: "Document not found." });
   res.json(doc);
+});
+router.post("/:id/:action", ownedId, (req, res, next) =>
+  ["retry", "cancel"].includes(req.params.action) ? control(req, res) : next(),
+);
+router.get("/:id/thumbnail", ownedId, async (req, res) => {
+  const doc = await findOwnedUpload(
+    req.params.id,
+    req.user._id,
+    res,
+    "+thumbnail _id",
+  );
+  if (!doc) return;
+  if (!doc.thumbnail) return res.sendStatus(404);
+  res.type("image/jpeg").send(doc.thumbnail);
 });
 router.delete("/:id", ownedId, deleteUpload);
 export default router;

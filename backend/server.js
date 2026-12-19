@@ -1,4 +1,5 @@
 import { setting } from "./utils/concurrency.js";
+import {closeQueue} from "./config/queue.js";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -190,6 +191,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
     console.log(`Received ${signal}. Shutting down gracefully...`);
     server.close(async () => {
       try {
+        await closeQueue();
         await terminateActiveOCRWorkers();
         if (mongoose.connection.readyState !== 0) {
           await mongoose.connection.close();

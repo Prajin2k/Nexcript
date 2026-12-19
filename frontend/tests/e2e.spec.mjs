@@ -321,3 +321,16 @@ test("registration, upload, preview and temporary session outage",async({page})=
  expect(await page.evaluate(()=>localStorage.getItem("token"))).toBe("mock-jwt-token");
  await expect(page).toHaveURL(/\/files/);
 });
+
+test("document progress handles failure, retry and completion",async({page})=>{
+ await setupApiMocks(page);
+ await page.addInitScript(()=>{localStorage.setItem("token","local-test");localStorage.setItem("userInfo","{}");});
+ const doc="**/api/documents/"+SAMPLE_FILE_ID;
+ await page.route(doc,route=>route.fulfill({json:{_id:SAMPLE_FILE_ID,title:"Fixture",processing:{state:"failed",reason:"Check source"}}}));
+ await page.route(doc+"/retry",route=>route.fulfill({status:202,json:{state:"queued",stage:"queued"}}));
+ await page.route(doc+"/status",route=>route.fulfill({json:{processing:{state:"complete",coverage:100,ocrPages:1}}}));
+ await page.goto((process.env.E2E_BASE_URL||"http://127.0.0.1:4173")+"/file/"+SAMPLE_FILE_ID);
+ await page.getByText("Retry processing").click();
+ await expect(page.getByText(/Processing · queued/)).toBeVisible();
+ await expect(page.getByText(/Readable pages · 100%/)).toBeVisible();
+});

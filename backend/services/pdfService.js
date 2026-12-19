@@ -4,7 +4,7 @@ import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 
 const MAX_PDF_PAGES = 150;
 
-export const extractPDFText = (filePath, metadata = {}, parent) =>
+export const extractPDFText = (filePath, metadata = {}, parent, visit) =>
   bounded(
     async (signal) => {
       let task;
@@ -35,17 +35,25 @@ export const extractPDFText = (filePath, metadata = {}, parent) =>
 
         for (let i = 1; i <= totalPages; i++) {
           signal.throwIfAborted();
-          let page;
+          let page,
+            value = "",
+            failed = false;
           try {
             page = await pdf.getPage(i);
             const content = await page.getTextContent();
             const strings = content.items.map((item) => item.str || "");
-            text += strings.join(" ") + "\n";
+            value = strings.join(" ");
+            if (!visit) text += value + "\n";
             if (strings.join("").trim()) processedPages++;
           } catch {
             failedPages++;
+            failed = true;
           } finally {
-            page?.cleanup?.();
+            try {
+              if (visit) await visit(page, value, i, pdf.numPages, failed);
+            } finally {
+              page?.cleanup?.();
+            }
           }
         }
 
@@ -81,6 +89,6 @@ export const extractPDFText = (filePath, metadata = {}, parent) =>
         if (!signal.aborted) await stop();
       }
     },
-    setting("PDF_MS", 45000),
+    visit ? setting("JOB_MS", 240000, 900000) : setting("PDF_MS", 45000),
     parent,
   );

@@ -42,6 +42,33 @@ function FileDetailsPage() {
     fetchFile();
   }, [id]);
 
+  const state=file?.processing?.state;
+  const busy=["queued","running"].includes(state);
+  const blocked=["failed","empty","cancelled"].includes(state);
+  const [pollError,setPollError]=useState(false);
+  useEffect(()=>{
+    if(!busy||pollError)return;
+    let active=true,timer,tries=0;
+    const poll=async()=>{
+      try{
+        const {data}=await API.get(`/documents/${id}/status`);
+        if(!active)return;
+        setFile(old=>({...old,...data}));
+        if(++tries>=90)setPollError(true);
+        else if(["queued","running"].includes(data.processing.state))timer=setTimeout(poll,5000);
+      }catch{if(active)setPollError(true);}
+    };
+    timer=setTimeout(poll,2000);
+    return ()=>{active=false;clearTimeout(timer);};
+  },[id,busy,pollError]);
+  const change=async action=>{
+    try{
+      const {data}=await API.post(`/documents/${id}/${action}`);
+      setFile(old=>({...old,processing:data}));
+      setPollError(false);
+    }catch{toast.error("Could not change processing. Check the document again.");}
+  };
+
   if (loading) {
     return (
       <BrandLoader label="Loading file details..." minHeight="40vh" />
@@ -137,16 +164,24 @@ function FileDetailsPage() {
       }}
     >
 
-      Select an AI feature
-      to continue
+      {!busy&&!blocked&&"Select an AI feature to continue"}
 
     </p>
 
   </div>
 
+  <div role="status" aria-live="polite" className="mb-3">
+    {busy && <p>Processing · {file.processing.stage} {file.processing.totalPages && `${file.processing.visited??0} / ${file.processing.totalPages} pages checked`}</p>}
+    {busy && <button className="btn btn-outline-secondary" onClick={()=>change("cancel")}>Cancel processing</button>}
+    {pollError && busy && <button className="btn btn-primary" onClick={()=>setPollError(false)}>Resume status checks</button>}
+    {blocked && <><p>{file.processing.reason||`Processing ${state}`}</p><button className="btn btn-primary" onClick={()=>change("retry")}>Retry processing</button></>}
+    {file.processing?.coverage!=null&&<p>Readable pages · {file.processing.coverage}% {file.processing.ocrPages>0&&` · OCR on ${file.processing.ocrPages} pages`}</p>}
+    {file.processing?.warnings?.map(w=><p key={w}>{w}</p>)}
+    {(busy||blocked)&&<button className="btn btn-link" onClick={()=>navigate(`/preview/${id}`)}>Preview original</button>}
+  </div>
   {/* ACTION CARDS */}
 
-  <div className="row g-4">
+  <div hidden={busy||blocked} className={busy||blocked?"d-none":"row g-4"}>
 
     {/* PREVIEW */}
 

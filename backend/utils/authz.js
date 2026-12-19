@@ -23,5 +23,17 @@ export const findOwnedUpload = async (id, userId, res, fields) => {
     return null;
   }
 
+  if (
+    fields?.includes("extractedText") &&
+    !fields.includes("aiNotes") &&
+    ["queued", "running", "cancelled", "failed"].includes(
+      upload.processing?.state,
+    )
+  ) {
+    res
+      .status(409)
+      .json({ message: "Document is not ready. Check processing status." });
+    return null;
+  }
   return upload;
 };

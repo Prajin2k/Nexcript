@@ -51,11 +51,53 @@ const uploadSchema = new mongoose.Schema(
       required: true,
     },
 
+    digest: { type: String, select: false },
+    thumbnail: { type: Buffer, select: false },
+    pages: {
+      type: [
+        {
+          _id: false,
+          number: Number,
+          start: Number,
+          characters: Number,
+          status: String,
+          method: String,
+          ocr: Boolean,
+          confidence: Number,
+          warning: String,
+        },
+      ],
+      default: undefined,
+      select: false,
+    },
+    work: {
+      slot: Number,
+      key: String,
+      kind: String,
+      lease: String,
+      attempts: Number,
+    },
     chatRevision: Number,
     processing: {
+      hasThumbnail: Boolean,
+      stage: String,
+      visited: Number,
+      ocrPages: Number,
+      emptyPages: Number,
+      reason: String,
+      jobId: String,
       state: {
         type: String,
-        enum: ["complete", "partial", "empty", "unknown"],
+        enum: [
+          "complete",
+          "partial",
+          "empty",
+          "unknown",
+          "queued",
+          "running",
+          "failed",
+          "cancelled",
+        ],
       },
       startedAt: Date,
       finishedAt: Date,
@@ -97,6 +139,11 @@ const uploadSchema = new mongoose.Schema(
 // Compound index for fast per-user listing sorted by newest first
 uploadSchema.index({ user: 1, createdAt: -1 });
 
+uploadSchema.index(
+  { user: 1, digest: 1 },
+  { unique: true, partialFilterExpression: { digest: { $type: "string" } } },
+);
+uploadSchema.index({ "work.slot": 1 }, { unique: true, sparse: true });
 const Upload = mongoose.model("Upload", uploadSchema);
 
 export default Upload;

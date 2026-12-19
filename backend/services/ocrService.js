@@ -27,7 +27,7 @@ export const terminateActiveOCRWorkers = async () => {
   await Promise.allSettled(workers.map((w) => w.terminate()));
 };
 
-export const extractImageText = async (filePath, parent) => {
+export const extractImageText = async (filePath, parent, info) => {
   // Reject excessively large images or decompression bombs before spawning OCR worker
   const dims = getImageDimensions(filePath);
   if (dims) {
@@ -77,6 +77,8 @@ export const extractImageText = async (filePath, parent) => {
           { once: true },
         );
         const { data } = await worker.recognize(filePath);
+        if (info && Number.isFinite(data?.confidence))
+          info.confidence = data.confidence;
         return data?.text || "";
       })();
 
