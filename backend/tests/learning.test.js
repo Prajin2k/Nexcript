@@ -63,3 +63,22 @@ test("late reviews shorten the next interval and equivalent headings share label
     700,
   );
 });
+test("aliases merge labels within a document without changing graded evidence", () => {
+  const attempt = {
+    file: "doc",
+    state: "graded",
+    submittedAt: new Date(),
+    questions: [
+      { topic: "DB", answer: "A" },
+      { topic: "Database", answer: "A" },
+    ],
+    answers: [{ option: "A" }, { option: "B" }],
+  };
+  const rows = topics(
+    [attempt],
+    [{ file: "doc", key: "topic:DB", state: "label", alias: "Database" }],
+  );
+  assert.equal(rows.length, 1);
+  assert.deepEqual(rows[0].originals, ["DB", "Database"]);
+  assert.equal(attempt.questions[0].topic, "DB");
+});

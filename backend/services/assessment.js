@@ -12,7 +12,7 @@ export async function startAttempt(
     user,
     file,
     ...settings,
-    topicVersion: 1,
+    topicVersion: 2,
     questions: questions.map((q) => ({
       ...q,
       topic: q.topic || topicOf(q.source),

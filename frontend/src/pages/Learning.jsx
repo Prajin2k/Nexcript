@@ -158,7 +158,7 @@ function Overview({ d, file }) {
       .filter((t) => t.status === "Weak")
       .map((t) => [
         t.file + t.label + t.last,
-        to(t.file, "Exam", { topic: t.label }),
+        to(t.file, "Exam", { topic: t.originals?.[0] || t.label }),
         "Practice " + t.label,
         t.mistakes + " recent mistakes",
         t.file,
@@ -288,17 +288,50 @@ function Overview({ d, file }) {
           <h2>Topic performance</h2>
           <small>
             At least 3 answers across 2 sessions for a rating. Labels come from
-            source text.
+            source text.{" "}
+            {d.earliest && "Activity retained since " + d.earliest + "."}
           </small>
           {topics.length === 0 ? (
             <p>No graded topic evidence yet.</p>
           ) : (
             topics.map((t) => (
               <article key={t.file + t.label}>
-                <Link to={to(t.file, "Notes", { topic: t.label })}>
+                <Link
+                  to={to(t.file, "Notes", {
+                    topic: t.originals?.[0] || t.label,
+                  })}
+                >
                   {t.label}
                 </Link>{" "}
                 · {t.status}
+                {t.originals?.map((original) => (
+                  <button
+                    key={original}
+                    onClick={async () => {
+                      const alias = window
+                        .prompt(
+                          "Label for " +
+                            original +
+                            ". Use the same label to combine topics in this document.",
+                          t.label,
+                        )
+                        ?.trim();
+                      if (!alias) return;
+                      try {
+                        await update("put", base + "decisions", {
+                          file: t.file,
+                          key: "topic:" + original,
+                          state: "label",
+                          alias,
+                        });
+                      } catch {
+                        warn("Use a short topic label of up to 80 characters.");
+                      }
+                    }}
+                  >
+                    Edit label · {original}
+                  </button>
+                ))}
                 <progress
                   aria-label={t.label + " accuracy"}
                   value={t.correct}

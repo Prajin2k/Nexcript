@@ -66,12 +66,18 @@ export function topicOf(source) {
       .trim() || null
   );
 }
-export function topics(attempts) {
+export function topics(attempts, decisions = []) {
+  const labels = new Map(
+    decisions
+      .filter((d) => d.state === "label")
+      .map((d) => [d.file + ":" + d.key, d.alias]),
+  );
   const map = new Map();
   for (const a of attempts) {
     if (a.state !== "graded" || !a.submittedAt) continue;
     for (const [i, q] of (a.questions || []).entries()) {
-      const label = q.topic || topicOf(q.source);
+      const original = q.topic || topicOf(q.source);
+      const label = labels.get(a.file + ":topic:" + original) || original;
       if (!label || !a.answers?.[i]?.option) continue;
       const key =
         a.file +
@@ -81,6 +87,7 @@ export function topics(attempts) {
       if (!t) {
         t = {
           label,
+          originals: new Set(),
           file: a.file,
           page: q.source?.page,
           correct: 0,
@@ -92,6 +99,7 @@ export function topics(attempts) {
         map.set(key, t);
       }
       const ok = q.answer === a.answers[i].option;
+      t.originals.add(original);
       t.total++;
       t.correct += Number(ok);
       t.sessions.add(String(a._id));
@@ -109,6 +117,13 @@ export function topics(attempts) {
           : accuracy >= 80 && mistakes <= 1
             ? "Strong"
             : "Developing";
-    return { ...t, sessions: t.sessions.size, accuracy, status, mistakes };
+    return {
+      ...t,
+      originals: [...t.originals],
+      sessions: t.sessions.size,
+      accuracy,
+      status,
+      mistakes,
+    };
   });
 }

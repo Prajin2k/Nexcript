@@ -48,7 +48,7 @@ export const Note = model(
 );
 export const Decision = model(
   "StudyDecision",
-  { file: O, key: String, state: String },
+  { file: O, key: String, state: String, alias: String },
   [[{ user: 1, file: 1, key: 1 }, true], [{ user: 1, updatedAt: -1 }]],
 );
 export const studyModels = [Decision, Schedule, Review, Note];

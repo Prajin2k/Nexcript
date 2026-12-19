@@ -69,12 +69,18 @@ r.put(
 r.put(
   "/decisions",
   route(async ({ body }, user) => {
-    const { file, key, state } = z
+    const { file, key, state, alias } = z
       .strictObject({
         file: id,
         key: z.string().min(1).max(180),
-        state: z.enum(["done", "dismissed"]),
+        state: z.enum(["done", "dismissed", "label"]),
+        alias: name.refine((s) => !suspicious(s)).optional(),
       })
+      .refine((x) =>
+        x.state === "label"
+          ? x.key.startsWith("topic:") && !!x.alias
+          : !x.alias && !x.key.startsWith("topic:"),
+      )
       .parse(body);
     return mongoose.connection.transaction(async (session) => {
       if (
@@ -89,7 +95,7 @@ r.put(
         return null;
       return Decision.findOneAndUpdate(
         { user, file, key },
-        { state },
+        { state, alias },
         { ...after, upsert: true, session },
       );
     });
@@ -150,7 +156,7 @@ r.get(
         Decision.find({ user })
           .sort({ updatedAt: -1 })
           .limit(500)
-          .select("file key state")
+          .select("file key state alias")
           .lean(),
       ]);
     const activity = [
@@ -169,7 +175,7 @@ r.get(
       })),
     ].sort((a, b) => b.date - a.date);
     const days = calendarDays.map((d) => d._id);
-    const results = topics(attempts);
+    const results = topics(attempts, decisions);
     const files = await Upload.find({
       user,
       _id: {
@@ -189,6 +195,7 @@ r.get(
       goal,
       decisions,
       completed: calendarDays.find((d) => d._id === today)?.count || 0,
+      earliest: days.sort()[0] || null,
       streak: streaks(days, today),
       topics: results.slice(0, 100),
       cards,

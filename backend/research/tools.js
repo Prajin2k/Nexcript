@@ -4,7 +4,7 @@ import { retrieve, suspicious, rank } from "../rag/retrieval.js";
 import { verify } from "../rag/verify.js";
 import { segments, terms, hash } from "../rag/chunks.js";
 import { topics, localDay, shift } from "../services/learning.js";
-import { Schedule, Preferences } from "../models/Study.js";
+import { Decision, Schedule, Preferences } from "../models/Study.js";
 import Quiz from "../models/QuizResult.js";
 import Upload from "../models/Upload.js";
 import client, { DEFAULT_AI_MODEL } from "../config/groq.js";
@@ -178,7 +178,7 @@ async function search(ctx, { file }, signal) {
 }
 async function progress({ user, input }) {
   const scope = { user, file: { $in: input.files } };
-  const [graded, due, pending, pref] = await Promise.all([
+  const [graded, due, pending, pref, labels] = await Promise.all([
     Quiz.find({ ...scope, state: "graded" })
       .select(
         "file state submittedAt questions.topic questions.source.excerpt questions.answer answers.option",
@@ -192,6 +192,10 @@ async function progress({ user, input }) {
       .limit(5)
       .lean(),
     Preferences.findOne({ user }).lean(),
+    Decision.find({ ...scope, state: "label" })
+      .sort({ updatedAt: -1 })
+      .limit(500)
+      .lean(),
   ]);
   const today = localDay(new Date(), pref?.zone || "Asia/Kolkata");
   const list = [
@@ -207,7 +211,7 @@ async function progress({ user, input }) {
       activity: "Finish " + q.mode,
       reason: "Open attempt",
     })),
-    ...topics(graded)
+    ...topics(graded, labels)
       .filter((t) => t.status === "Weak" || t.mistakes >= 2)
       .map((t) => ({
         file: String(t.file),

@@ -270,6 +270,38 @@ test(
     assert.equal(answer.mode, "grounded");
     assert.equal(answer.citations[0].page, 2);
     assert.equal((await api(chat))[1].citations[0].page, 2);
+    const quizMock = client.chat.completions.create;
+    client.chat.completions.create = async () => ({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify([
+              {
+                kind: "finding",
+                text: "A greeting.",
+                sources: [{ id: 1, quote: "HELLO WORLD" }],
+              },
+            ]),
+          },
+        },
+      ],
+    });
+    const research = await api(
+      "research",
+      "POST",
+      JSON.stringify({
+        mode: "answer",
+        question: "HELLO WORLD",
+        files: [id],
+        key: randomUUID(),
+      }),
+    );
+    assert.equal(research.result.findings[0].citations[0].page, 2);
+    assert.deepEqual(
+      research.steps.map((s) => s.name),
+      ["search", "synthesize", "verify"],
+    );
+    client.chat.completions.create = quizMock;
     const q = await api("quiz/" + id);
     assert.equal(q.quiz[0].answer, undefined);
     assert.equal((await api("flashcards/" + id)).flashcards[0].source.page, 2);
