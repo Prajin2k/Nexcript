@@ -23,3 +23,11 @@ Next review [release order and recovery](V2.md). Rehearse on representative stag
 Continued feature/nexcript-v2-phase-0-1 at 575e8a3999bea31dca5e3bdeb3f821e82c28f74a. Baseline rerun passed 52 unit/API tests, one isolated integration, seven browser tests, tsc, lint, build and audits. Added BullMQ, bounded MongoDB work slots with reconciliation, separate worker, streamed SHA-256, page offsets, temporary raster OCR, thumbnails and status controls.
 
 Tested local Redis 7.4.7, MongoDB 7.0.24 replica set, GridFS and real Tesseract. Two integration cases passed including a mixed native/scan fixture and a 100-page PDF. BullMQ 6 cleared the dependency audit finding. Worker requires Redis and shared storage. Existing uploads have no automatic digest backfill. No production operations. Remaining checks include hosted resource limits and abrupt process termination. Next implement retrieval and evidence tracking.
+
+## Phase 3 checkpoint
+
+Branch feature/nexcript-v2-phase-0-1 continued from 575e8a3999bea31dca5e3bdeb3f821e82c28f74a. Worker commit 17106f5b0cf17d166162415ba4889aa1d3d432b7. Latest implementation commit d85539c2fbe81fd7b17a4d4121df11c9a00d2c06. See Git history for the documentation checkpoint.
+
+Added backend/rag, Chunk, embedding-runtime, migration, evaluation, chat and assessment evidence, worker summaries and frontend progress and citation navigation. Final local results were 57 backend passes, two real database integrations, nine mocked browser passes, successful typecheck, lint, build, prerender and clean audits. Local migration dry run queued zero, repeated index creation passed and eligible legacy content indexed. See [operations and benchmark](PROCESSING.md).
+
+Next review staging resource budgets, crash recovery, representative legacy migration, real Groq output and timeouts, PDF page navigation and any optional remote adapter or Atlas setup. Redis and a persistent worker are required. No hosted resources changed. Hold release and later roadmap work for approval.

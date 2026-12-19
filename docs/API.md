@@ -1,5 +1,9 @@
 # Nexcript API Reference
 
+See [worker and retrieval operations](PROCESSING.md) for the opt-in flow. The synchronous extraction and context limits below apply to the legacy path.
+
+With workers enabled, new uploads return `202`. Identical owner-scoped uploads reuse the existing record. Under `/api/documents/:id`, authenticated GET routes include `status` (processing, indexing and summary state), `thumbnail` (private JPEG when available) and `summary`. POST actions include `cancel`, `retry` and `reindex`. Poll status after acceptance. A failed or cancelled duplicate requires explicit retry. Grounded chat includes numbered references and a citations array with page, method and excerpt. Legacy text may have no page.
+
 Base URL:
 - Local development: `http://localhost:5000/api`
 - Production (Render): `https://ai-research-assistant-api-2izf.onrender.com/api`

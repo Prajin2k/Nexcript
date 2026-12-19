@@ -237,17 +237,19 @@ npm run dev
 
 ## V2 backend changes
 
+[Worker and semantic search setup](docs/PROCESSING.md) covers optional Redis delivery, page OCR, private previews, MiniLM, migrations, benchmarks and rollback. These features are disabled by default. The deployment notes below describe the earlier configuration.
+
 Read the [release and migration guide](docs/V2.md) and [API reference](docs/API.md) before upgrading. Chat writes and cascading deletion require a replica set. The coordinated client update enables private quiz answers, signed-in session revocation and paginated document lists.
 
 ## Testing & Quality Assurance
 
 | Check | Command | Scope & Notes | Result |
 | :--- | :--- | :--- | :--- |
-| **Backend Unit & Security** | `cd backend; npm test` | 11 suites (auth, IDOR, AI helpers, PDF.js single/multi/scanned/0-byte/corrupt, Tesseract corrupt JPEG, path traversal) with mocked DB/AI | **52/52 passed** |
+| **Backend Unit & Security** | `cd backend; npm test` | Coverage includes (auth, IDOR, AI helpers, PDF.js single/multi/scanned/0-byte/corrupt, Tesseract corrupt JPEG, path traversal) with mocked DB/AI | **57/57 passed** |
 | **Frontend Lint** | `cd frontend; npm run lint` | ESLint across `frontend/src` | **Passed** |
 | **Frontend Build & Prerender** | `cd frontend; npm run build` | Vite production bundle + `scripts/prerender.mjs` (`dist/index.html` + `dist/app.html`) | **Passed** |
-| **Playwright E2E & Landing** | `cd frontend; npm run test:e2e` | Mocked `/api/**` E2E + public landing page + `robots` metadata checks | **7/7 passed** |
-| **Replica set integration** | `cd backend; npm run test:integration` | Isolated MongoDB, real GridFS and simulated provider | **Passed** |
+| **Playwright E2E & Landing** | `cd frontend; npm run test:e2e` | Mocked `/api/**` E2E + public landing page + `robots` metadata checks | **9/9 passed** |
+| **Replica set integration** | `cd backend; npm run test:integration` | Isolated MongoDB, real Redis, GridFS, OCR, local embeddings and simulated generation | **Passed** |
 
 ---
 
@@ -257,7 +259,7 @@ Read the [release and migration guide](docs/V2.md) and [API reference](docs/API.
 - **Backend (Render):** Deployed at **https://ai-research-assistant-api-2izf.onrender.com/** (`GET /api/health` → `200`, `GET /api/ready` → `200 {"status":"ready","database":"connected"}`).
 - **Known Limitations:**
   - **Render Free-Tier Cold Starts:** Initial backend requests after inactivity incur wake-up latency (~19–30 s observed; varies by container state).
-  - **Scanned PDFs:** `pdfjs-dist` extracts selectable text only; image-only scanned PDFs do not run automatic PDF-to-image OCR.
+  - **Scanned PDFs with workers disabled:** `pdfjs-dist` extracts selectable text only; image-only scanned PDFs do not run automatic PDF-to-image OCR.
   - **File & Context Limits:** Uploads are capped at `10 MB`, PDF extraction at `150` pages, and AI context windows are bounded (`7,000` chars per summary chunk, `18,000` chars for chat).
   - **External AI Dependency:** Subject to Groq API rate limits and availability; AI outputs should be verified against source documents.
 

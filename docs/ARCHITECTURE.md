@@ -26,51 +26,41 @@ flowchart TB
 
 ---
 
-## 2. Document Processing & OCR Pipeline
-
-Uploads are handled via `POST /api/upload/pdf` (`upload.single("pdf")`, field name `pdf` for both PDFs and supported images).
+## 2. Optional background processing
 
 ```mermaid
 flowchart TD
-    A["Client selects PDF / PNG / JPG / JPEG (<= 10 MB)"] --> B["Multer disk temp + JWT protect"]
-    B --> C["Extension + Magic-Byte Validation"]
-    C -->|Invalid| E1["400 Bad Request + temp cleanup"]
-    C -->|Valid PDF| D1["pdfService.extractPDFText\n(pdfjs-dist, isEvalSupported: false, max 150 pages)"]
-    C -->|Valid Image| D2["Dimension & Pixel Guard\n(MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS)"]
-    D2 --> D3["ocrService.extractImageText\n(Tesseract.js 'eng' worker, OCR_CONCURRENCY=1, 45s timeout)"]
-    D1 -->|Corrupted / 0-byte| E1
-    D1 -->|Selectable text or empty scanned PDF| F["Store binary in MongoDB GridFS (or local)"]
-    D3 -->|Corrupted / Timeout / Busy| E2["400 / 503 / 504 + worker & temp cleanup"]
-    D3 -->|Extracted text or empty| F
-    F --> G["Create Upload document in MongoDB + remove temp file"]
-    G --> H["201 Created (ready for AI features or warning if no readable text)"]
+  API[Authenticated upload] --> Store[GridFS and Upload work record]
+  Store --> Dispatch[Publish or reconcile]
+  Dispatch --> Redis[BullMQ on Redis]
+  Redis --> Worker[Document worker]
+  Worker --> Pages[PDF text or page OCR]
+  Pages --> Metadata[Offsets, quality and private thumbnail]
+  Metadata --> Search[Embed and publish chunk revision]
+  Metadata --> Summary[Requested section summaries and reduction]
+  API --> Status[Owner status polling]
+  Status --> Store
 ```
 
-### Verified Extraction Behavior
-- **Single-Page & Multi-Page PDFs:** `pdfService.js` reads up to `150` pages per document using `pdfjs-dist/legacy/build/pdf.mjs` (`isEvalSupported: false`, `verbosity: 0`, `useSystemFonts: true`), calls `page.cleanup?.()` per page, and destroys the PDF document in `finally`.
-- **Scanned / Blank-Text PDFs:** `pdfjs-dist` extracts selectable text only. Scanned image-only PDFs do **not** trigger automatic PDF-to-image OCR; instead, the upload succeeds with an informative warning (`"File uploaded, but no selectable text was found (this may be a scanned/image-based PDF)."`).
-- **Empty & Corrupted PDFs:** Zero-byte or malformed/encrypted PDFs throw a `400` error (`"Uploaded PDF file is empty."` or `"Could not read PDF file. It may be corrupted, encrypted, or malformed."`).
-- **Image OCR:** `ocrService.js` checks image dimensions (`MAX_IMAGE_DIMENSION` and `env.MAX_IMAGE_PIXELS`) before queuing a `tesseract.js` (`eng`) worker behind `ocrSemaphore` (`OCR_CONCURRENCY=1`, `MAX_OCR_QUEUE=5`, `OCR_TIMEOUT_MS=45000`). Workers are terminated in `finally` and on server shutdown.
+## 3. Evidence selection
 
----
+The API checks the owner and document before searching its active revision. Cosine and term candidates are fused, reranked and deduplicated. The server verifies quoted evidence and resolves page numbers. The [operations guide](PROCESSING.md) describes limits, fallback behavior and testing.
 
-## 3. Contextual AI Processing Architecture
+### Synchronous and legacy paths
 
-Nexcript uses **contextual LLM processing** via the Groq OpenAI-compatible SDK (`openai`), **not** vector embeddings or semantic Retrieval-Augmented Generation (RAG). `backend/services/ragService.js` is an empty placeholder file.
-
-### AI Summarization (`POST /api/ai/summary/:id`)
+#### AI Summarization (`POST /api/ai/summary/:id`)
 1. Authenticates user (`protect`) and verifies document ownership (`findOwnedUpload`).
 2. Returns cached `upload.summary` unless flagged partial.
 3. Otherwise splits `upload.extractedText` into bounded chunks (`chunkService.js`), sanitizes untrusted document text (`sanitizePromptText`, 7,000 chars per call), and calls `generateAISummary` through `aiSemaphore` with retry/timeout (`withRetryAndTimeout`, 30s timeout, 2 retries).
 4. Combines chunk summaries when needed, persists `upload.summary`, and returns the Markdown summary.
 
-### Document Chat (`POST /api/chat/:id` & `GET /api/chat/:id`)
+#### Document Chat (`POST /api/chat/:id` & `GET /api/chat/:id`)
 1. Verifies JWT and ownership (`findOwnedUpload`).
 2. Sanitizes `upload.extractedText` (bounded to `18,000` characters) and detects whether the user's question is resume/career-related or general research.
 3. Sends system instructions + delimited untrusted document text + user question to Groq under `aiSemaphore`.
 4. Store a pair of messages and advance the conversation count in one MongoDB transaction. See [V2 operations](V2.md) for migration, indexes, tracing and rollback.
 
-### Quiz & Flashcard Generation (`GET /api/quiz/:id`, `GET /api/flashcards/:id`)
+#### Quiz & Flashcard Generation (`GET /api/quiz/:id`, `GET /api/flashcards/:id`)
 - **Quizzes:** Supports `difficulty` (`easy`, `moderate`, `hard`), prompts Groq for structured 5-question MCQ JSON, parses/validates the JSON (`aiHelpers`), and returns questions. Scores are saved via `POST /api/quiz-results/save` into `QuizResult`.
 - **Flashcards:** Returns cached `upload.flashcards` if present; otherwise generates a 10-card JSON deck, validates structure, persists to `Upload.flashcards`, and returns it.
 - **Translation (`POST /api/ai/translate`):** Validates target language against an allowlist and translates summary text via Groq.
