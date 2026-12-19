@@ -237,6 +237,8 @@ npm run dev
 
 ## V2 backend changes
 
+[Workspace and learning guide](docs/WORKSPACE.md) · [API](docs/API.md) · [Browser captures](docs/WORKSPACE.md#browser-evidence)
+
 [Worker and semantic search setup](docs/PROCESSING.md) covers optional Redis delivery, page OCR, private previews, MiniLM, migrations, benchmarks and rollback. These features are disabled by default. The deployment notes below describe the earlier configuration.
 
 Read the [release and migration guide](docs/V2.md) and [API reference](docs/API.md) before upgrading. Chat writes and cascading deletion require a replica set. The coordinated client update enables private quiz answers, signed-in session revocation and paginated document lists.
@@ -245,10 +247,10 @@ Read the [release and migration guide](docs/V2.md) and [API reference](docs/API.
 
 | Check | Command | Scope & Notes | Result |
 | :--- | :--- | :--- | :--- |
-| **Backend Unit & Security** | `cd backend; npm test` | Coverage includes (auth, IDOR, AI helpers, PDF.js single/multi/scanned/0-byte/corrupt, Tesseract corrupt JPEG, path traversal) with mocked DB/AI | **57/57 passed** |
+| **Backend Unit & Security** | `cd backend; npm test` | Coverage includes (auth, IDOR, AI helpers, PDF.js single/multi/scanned/0-byte/corrupt, Tesseract corrupt JPEG, path traversal) with mocked DB/AI | **60/60 passed** |
 | **Frontend Lint** | `cd frontend; npm run lint` | ESLint across `frontend/src` | **Passed** |
 | **Frontend Build & Prerender** | `cd frontend; npm run build` | Vite production bundle + `scripts/prerender.mjs` (`dist/index.html` + `dist/app.html`) | **Passed** |
-| **Playwright E2E & Landing** | `cd frontend; npm run test:e2e` | Mocked `/api/**` E2E + public landing page + `robots` metadata checks | **9/9 passed** |
+| **Playwright E2E & Landing** | `cd frontend; npm run test:e2e` | Mocked `/api/**` E2E + public landing page + `robots` metadata checks | **13/13 passed** |
 | **Replica set integration** | `cd backend; npm run test:integration` | Isolated MongoDB, real Redis, GridFS, OCR, local embeddings and simulated generation | **Passed** |
 
 ---

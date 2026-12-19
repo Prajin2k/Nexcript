@@ -152,3 +152,28 @@ All paths below start with /api. Collection responses remain arrays. Supply page
 | GET | /quiz-results | Submitted results without private answer data |
 
 GET /chat/:id uses the same page parameters. POST /chat/:id accepts an optional UUID requestId for retry deduplication. Translation accepts up to 10,000 characters. AI responses can include a warning about incomplete context.
+
+## Workspace and study endpoints
+
+All routes below are relative to /api and require the owner's Bearer token. See [workflow and streaming contract](WORKSPACE.md). IDs are MongoDB object IDs. Invalid input returns 400, missing or unowned resources 404 and conflicting versions or duplicate names 409.
+
+| Method | Path | Request |
+|---|---|---|
+| GET | /workspace/library | q, folder (ID or none), type, state, index, sort and page |
+| GET / POST | /workspace/folders | List with counts or send name and optional id to rename |
+| DELETE | /workspace/folders/:id | Unassign contents |
+| PATCH | /workspace/move/:id | folder ID or null |
+| GET / POST | /workspace/threads/:file | page or name and optional id |
+| DELETE | /workspace/threads/:file/:id | Delete named thread and messages |
+| GET | /chat/:file/:thread | page, limit |
+| GET / PUT | /learning/preferences | language, zone, goal |
+| GET | /learning/dashboard | Bounded recent activity and metrics |
+| GET | /learning/cards/:file | Existing cards and schedules |
+| GET / POST | /learning/reviews | page or file, card, outcome, key (UUID), version |
+| PATCH | /learning/schedule/:id | due (YYYY-MM-DD), version |
+| GET / POST | /learning/notes | page and optional file or source selection plus title |
+| DELETE | /learning/notes/:id | Remove one note |
+| POST | /learning/exams | Source selection plus mode, count, difficulty and minutes |
+| GET / PATCH | /learning/exams/:id | Resume or send revision, choices and finish |
+
+Source selection requires file, language, from and to (inclusive page numbers), with optional topic. Exam choices use original question order and empty strings for unanswered items. The original quiz-results/save route cannot grade exam attempts.

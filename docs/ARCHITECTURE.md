@@ -147,3 +147,24 @@ Implemented in [frontend/src/services/api.js](file:///d:/Project/Nexcript/fronte
 - **PDF.js & Upload Hardening:** `pdfjs-dist@6.5.438` (upgraded from `5.7.284`), `isEvalSupported: false`, `verbosity: 0`, magic-byte signature validation (`%PDF-`, PNG, JPEG), 10 MB Multer limit, and image pixel/dimension caps.
 - **HTTP & Rate Limiting:** Helmet security headers, strict `FRONTEND_URL` CORS allowlist, `2mb` JSON/URL-encoded body limits, and tiered `express-rate-limit` limiters (global `150`, auth `25`, AI `40`, upload `20` per 15 min).
 - **SEO & Crawler Privacy:** Public landing page `/` is statically prerendered (`index, follow`), while `/login`, `/register`, and all authenticated routes serve `app.html` with `X-Robots-Tag: noindex, nofollow` and `<meta name="robots" content="noindex, nofollow" />`.
+
+## Workspace and study data flow
+
+```mermaid
+flowchart TD
+  Client[React workspace] --> Query[TanStack Query]
+  Query --> Owned[Owner-scoped API]
+  Client --> Stream[Authenticated Fetch stream]
+  Stream --> Evidence[Grounded claims or legacy response]
+  Evidence --> History[Transactional message pair]
+  Owned --> Reader[Private blob and PDF.js reader]
+  Owned --> Materials[Evidence selection]
+  Materials --> Notes[Saved notes]
+  Materials --> Exam[Private question snapshot]
+  Exam --> Grade[Server grading]
+  Owned --> Cards[Review and schedule transaction]
+  Cards --> Dashboard[Study dashboard]
+  Grade --> Dashboard
+```
+
+See [workspace and study operations](WORKSPACE.md) for limits and rollback.

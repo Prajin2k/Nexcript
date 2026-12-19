@@ -35,3 +35,13 @@ Next review staging resource budgets, crash recovery, representative legacy migr
 ## Phase 4 checkpoint
 
 Continued feature/nexcript-v2-phase-0-1 from 8cb58fba7d19d63e0bb4f616dbad2ec362743509. Baseline 57 backend, two integrations and nine browser passes. Added workspace routes, streaming chat, named threads, folder library, query cache and lazy PDF reader. Backend tests and both isolated integrations passed including simulated streaming and incomplete response rejection. Chromium verified PDF citation navigation and responsive widths 360, 390, 768, 1024 and 1440. Fixed mobile library wrapping after screenshot review. Lint, build and typecheck passed. Hosted streaming and live provider tests remain pending. Next add learning features and the additive index migration.
+
+## Phase 5 checkpoint
+
+Branch feature/nexcript-v2-phase-0-1. Started this pair of changes at 8cb58fba7d19d63e0bb4f616dbad2ec362743509. Workspace implementation 841f87c883a0a1374a60e0905fa15e968639ba03. Latest verified implementation 6f1c003fae3d4912c601752cdbe280aa603d1f07. The following documentation commit contains this checkpoint.
+
+Added Study models, QuizResult snapshots and draft revisions, learning routes, scheduling and topic services, exam feedback, multilingual preferences, Learning page, API and browser regressions. Reviewed library, split and mobile reader, light theme, dashboard, schedule, topic metrics, review and exam captures. Fixed topic projection, optimistic radio selection, mobile title wrapping and cancellation draft recovery.
+
+Node 24.24.0 passed 60 backend tests, two isolated MongoDB/Redis integrations, type checking, frontend lint, build and 13 Chromium tests. All three audits returned zero findings. The study migration dry run detected one original conversation. Two index applications succeeded in isolation. Local single-document HTTP observations were 12 ms / 540 JSON bytes for library and 45 ms / 1,505 bytes for dashboard. First simulated provider content took 38 ms. Browser navigation to first PDF canvas took 1,693 ms in the final run. No production capacity inference.
+
+Next rehearse migrate-study-v1.js after earlier migrations on staging. Review the limits in WORKSPACE.md before release. Live model response accuracy, streaming through hosted proxies, Tamil and Tanglish fidelity, Atlas, hosted worker recovery, accessibility with assistive technology and production migration remain outstanding. No production operations or later roadmap work.
