@@ -98,7 +98,7 @@ flowchart TB
     end
 
     Render --> API
-    API -->|"Mongoose 9"| Atlas[("MongoDB Atlas\nUsers, Uploads, Chats, QuizResults")]
+    API -->|"Mongoose 9"| Atlas[("MongoDB Atlas\nUsers, Uploads, Conversations, Messages, QuizResults")]
     API -->|"GridFSBucket"| GridFS[("MongoDB GridFS\nPrivate File Storage")]
     AI -->|"OpenAI SDK"| Groq["Groq Cloud LLM"]
 ```
@@ -147,11 +147,11 @@ Nexcript/
 │   ├── config/          # Env validation, MongoDB & Groq client config
 │   ├── controllers/     # Auth, upload, history, AI, translation, quiz, flashcard, chat
 │   ├── middleware/      # JWT protect, Multer upload, centralized error handler
-│   ├── models/          # User, Upload, Chat, QuizResult
+│   ├── models/          # User, Upload, Chat, Conversation, Message, QuizResult
 │   ├── routes/          # Express API routes
 │   ├── scripts/         # GridFS migration, duplicate-chat & index checks
 │   ├── services/        # GridFS storage, AI, PDF.js, Tesseract OCR, chunking
-│   ├── tests/           # Backend unit, security, PDF.js & OCR test suites (42 tests)
+│   ├── tests/           # Backend unit, security, PDF.js & OCR test suites
 │   ├── utils/           # Authz, safePath, fileValidation, aiHelpers, concurrency
 │   └── server.js        # Express app, Helmet, CORS, rate limiters, health/ready
 ├── frontend/
@@ -164,7 +164,7 @@ Nexcript/
 │   │   ├── routes/      # AppRoutes (lazy-loaded protected routes)
 │   │   ├── services/    # Axios client, per-user history cache, authService
 │   │   └── styles/      # theme.css, brand.css, landing.css, auth.css
-│   ├── tests/           # Playwright E2E & landing page tests (6 tests)
+│   ├── tests/           # Playwright E2E & landing page tests
 │   └── vercel.json      # X-Robots-Tag noindex headers & /app.html rewrites
 ├── docs/
 │   ├── assets/          # Official Neural N SVG logo
@@ -181,7 +181,7 @@ Nexcript/
 
 ### Prerequisites
 - **Node.js** `>=22.13.0` and **npm**
-- **MongoDB Atlas** cluster (or local MongoDB instance)
+- **MongoDB Atlas** cluster (or local MongoDB replica set)
 - **Groq API key**
 
 ### 1. Clone & Install
@@ -235,15 +235,23 @@ npm run dev
 
 ---
 
+## V2 backend changes
+
+[Workspace and learning guide](docs/WORKSPACE.md) · [API](docs/API.md) · [Browser captures](docs/WORKSPACE.md#browser-evidence)
+
+[Worker and semantic search setup](docs/PROCESSING.md) covers optional Redis delivery, page OCR, private previews, MiniLM, migrations, benchmarks and rollback. These features are disabled by default. The deployment notes below describe the earlier configuration.
+
+Read the [release and migration guide](docs/V2.md) and [API reference](docs/API.md) before upgrading. Chat writes and cascading deletion require a replica set. The coordinated client update enables private quiz answers, signed-in session revocation and paginated document lists.
+
 ## Testing & Quality Assurance
 
 | Check | Command | Scope & Notes | Result |
 | :--- | :--- | :--- | :--- |
-| **Backend Unit & Security** | `cd backend; npm test` | 11 suites (auth, IDOR, AI helpers, PDF.js single/multi/scanned/0-byte/corrupt, Tesseract corrupt JPEG, path traversal) with mocked DB/AI | **42/42 passed** |
+| **Backend Unit & Security** | `cd backend; npm test` | Coverage includes (auth, IDOR, AI helpers, PDF.js single/multi/scanned/0-byte/corrupt, Tesseract corrupt JPEG, path traversal) with mocked DB/AI | **60/60 passed** |
 | **Frontend Lint** | `cd frontend; npm run lint` | ESLint across `frontend/src` | **Passed** |
 | **Frontend Build & Prerender** | `cd frontend; npm run build` | Vite production bundle + `scripts/prerender.mjs` (`dist/index.html` + `dist/app.html`) | **Passed** |
-| **Playwright E2E & Landing** | `cd frontend; npm run test:e2e` | Mocked `/api/**` E2E + public landing page + `robots` metadata checks | **6/6 passed** |
-| **Local Live DB/Groq Integration** | `node server.js` | Real MongoDB + Groq end-to-end | **Blocked locally** (local `backend/.env` `MONGO_URI` contains an unencoded `@` in credentials) |
+| **Playwright E2E & Landing** | `cd frontend; npm run test:e2e` | Mocked `/api/**` E2E + public landing page + `robots` metadata checks | **13/13 passed** |
+| **Replica set integration** | `cd backend; npm run test:integration` | Isolated MongoDB, real Redis, GridFS, OCR, local embeddings and simulated generation | **Passed** |
 
 ---
 
@@ -253,7 +261,7 @@ npm run dev
 - **Backend (Render):** Deployed at **https://ai-research-assistant-api-2izf.onrender.com/** (`GET /api/health` → `200`, `GET /api/ready` → `200 {"status":"ready","database":"connected"}`).
 - **Known Limitations:**
   - **Render Free-Tier Cold Starts:** Initial backend requests after inactivity incur wake-up latency (~19–30 s observed; varies by container state).
-  - **Scanned PDFs:** `pdfjs-dist` extracts selectable text only; image-only scanned PDFs do not run automatic PDF-to-image OCR.
+  - **Scanned PDFs with workers disabled:** `pdfjs-dist` extracts selectable text only; image-only scanned PDFs do not run automatic PDF-to-image OCR.
   - **File & Context Limits:** Uploads are capped at `10 MB`, PDF extraction at `150` pages, and AI context windows are bounded (`7,000` chars per summary chunk, `18,000` chars for chat).
   - **External AI Dependency:** Subject to Groq API rate limits and availability; AI outputs should be verified against source documents.
 
@@ -266,3 +274,7 @@ Developed independently by **Prajin M** — Software & AI Developer.
 - **Portfolio:** [https://prajindev.vercel.app/](https://prajindev.vercel.app/)
 - **GitHub:** [https://github.com/Prajin2k](https://github.com/Prajin2k)
 - **LinkedIn:** [https://www.linkedin.com/in/prajin2k/](https://www.linkedin.com/in/prajin2k/)
+
+## Research and release review
+
+Open **Research** after signing in. Select up to five of your own files, ask a question, compare documents or draft a study plan. Inspect the actual passage before relying on a finding. A saved plan is separate from the flashcard schedule. See the [research API](docs/API.md), [architecture](docs/ARCHITECTURE.md) and [release gates, migration and rollback](docs/RELEASE.md). This branch requires staging verification before release.

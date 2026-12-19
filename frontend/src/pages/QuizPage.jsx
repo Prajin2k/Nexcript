@@ -1,3 +1,4 @@
+import {cache} from "../services/queries";
 import { useState }
 from "react";
 
@@ -45,6 +46,12 @@ setQuizStarted] =
   const [error, setError] = useState("");
   const [resultSaved, setResultSaved] = useState(false);
 
+  const [attemptId,setAttemptId] = useState("");
+  const [answers,setAnswers] = useState([]);
+  const [sources,setSources]=useState([]);
+  const [review,setReview] = useState([]);
+  const [reasons,setReasons]=useState([]);
+
   // FETCH QUIZ
 
   const fetchQuiz = async (level) => {
@@ -68,6 +75,9 @@ setQuizStarted] =
         return;
       }
 
+      setAttemptId(response.data.attemptId);
+      setAnswers([]);
+      setReview([]);
       setQuiz(items);
       setQuizStarted(true);
     } catch (err) {
@@ -79,55 +89,30 @@ setQuizStarted] =
     }
   };
 
-  const handleAnswer =
-  (option) => {
-
-  setSelectedAnswer(option);
-
-  if (
-    option ===
-    quiz[currentQuestion]
-      .answer
-  ) {
-
-    setScore(score + 1);
-  }
-    };
-  const handleNext = () => {
-
-  setSelectedAnswer(null);
-
-  if (
-    currentQuestion + 1 <
-    quiz.length
-  ) {
-
-    setCurrentQuestion(
-      currentQuestion + 1
-    );
-
-  } else {
-
-    setShowResult(true);
-     saveQuizResult();
-  }
+  const handleAnswer = option => {
+    setSelectedAnswer(option);
+    setAnswers([...answers,{id:quiz[currentQuestion].id,option}]);
   };
-  const saveQuizResult = async () => {
-    if (resultSaved || quiz.length === 0) return;
-
+  const handleNext = async () => {
+    if (resultSaved) return;
+    if (currentQuestion + 1 < quiz.length) {
+      setSelectedAnswer(null);
+      setCurrentQuestion(currentQuestion+1);
+      return;
+    }
     try {
       setResultSaved(true);
-      await API.post("/quiz-results/save", {
-        fileId: id,
-        score: score,
-        total: quiz.length,
-      });
+      const {data} = await API.post("/quiz-results/save",{fileId:id,attemptId,answers});
+      setScore(data.score);
+      setReasons(data.explanations||[]);cache.invalidateQueries({queryKey:["/learning/dashboard"]});
+      setSources(data.sources||[]);
+      setReview(data.correctAnswers || []);
+      setShowResult(true);
     } catch {
       setResultSaved(false);
-      toast.error("Could not save quiz result");
+      toast.error("Could not submit answers. Please retry.");
     }
   };
- 
   return (
 
     <div className="container py-4">
@@ -271,15 +256,7 @@ setQuizStarted] =
                     background:
                       selectedAnswer === option
 
-                        ? option ===
-                          quiz[
-                            currentQuestion
-                          ].answer
-
-                          ? "#16a34a"
-
-                          : "#dc2626"
-
+                        ? "#2563eb"
                         : "#0f172a",
 
                     color: "white",
@@ -305,7 +282,7 @@ setQuizStarted] =
           <button
             className="btn btn-primary mt-4"
 
-            onClick={handleNext}
+            disabled={resultSaved} onClick={handleNext}
           >
 
             Next Question
@@ -316,6 +293,9 @@ setQuizStarted] =
       </div>
     )}
 
+    {showResult && review.length > 0 && <details className="mb-3"><summary>Review answers</summary>
+      {review.map((answer,i)=><p key={i}>{quiz[i].question} — Your answer: {answers[i].option}. Correct answer: {answer} {sources[i]?.page&&` · Page ${sources[i].page}`} {reasons[i]&&<span> AI explanation — {reasons[i]}</span>} {sources[i]?.excerpt&&<q>{sources[i].excerpt}</q>}</p>)}
+    </details>}
     {showResult && (
 
   <div

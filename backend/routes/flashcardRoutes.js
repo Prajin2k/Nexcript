@@ -1,23 +1,19 @@
+import { ownedId } from "../middleware/validate.js";
 import express from "express";
 
-import { protect }
-from "../middleware/authMiddleware.js";
+import { protect } from "../middleware/authMiddleware.js";
 
-import {
-  generateFlashcards,
-}
-from "../controllers/flashcardController.js";
+import { generateFlashcards } from "../controllers/flashcardController.js";
 
-const router =
-  express.Router();
+const router = express.Router();
 
 router.get(
-
   "/:id",
 
   protect,
 
-  generateFlashcards
+  ownedId,
+  generateFlashcards,
 );
 
 export default router;

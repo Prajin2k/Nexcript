@@ -1,12 +1,16 @@
-import client, { DEFAULT_AI_MODEL } from "../config/groq.js";
-import Chat from "../models/Chat.js";
+import {verify} from "../rag/verify.js";
+import { generate } from "../services/stream.js";
+import { suspicious } from "../rag/retrieval.js";
+import { grounded, insufficient } from "../rag/evidence.js";
+import { contextWarning } from "../services/coverage.js";
+import { DEFAULT_AI_MODEL } from "../config/groq.js";
+import { writeConversation, readMessages } from "../services/conversations.js";
+import { reportPage } from "../services/pagination.js";
 import { findOwnedUpload } from "../utils/authz.js";
-import {
-  sanitizePromptText,
-  withRetryAndTimeout,
-} from "../utils/aiHelpers.js";
+import { sanitizePromptText, withRetryAndTimeout } from "../utils/aiHelpers.js";
 import { aiSemaphore } from "../utils/concurrency.js";
 
+import { Conversation } from "../models/Conversation.js";
 const MAX_QUESTION_LENGTH = 2000;
 
 // CHAT WITH PDF
@@ -30,13 +34,67 @@ export const chatWithPDF = async (req, res) => {
     }
 
     // VERIFY OWNERSHIP
-    const upload = await findOwnedUpload(id, req.user._id, res);
+    const upload = await findOwnedUpload(
+      id,
+      req.user._id,
+      res,
+      "user title createdAt extractedText processing revision indexing",
+    );
     if (!upload) return;
 
+    if (req.body.thread) {
+      if (
+        !(await Conversation.exists({
+          _id: req.body.thread,
+          file: id,
+          user: req.user._id,
+        }))
+      )
+        return res.sendStatus(404);
+      upload.thread = req.body.thread;
+    }
+    upload.signal = req.operationSignal;
+    upload.language = req.body.language;
+    if (req.body.stream) {
+      res.type("application/x-ndjson").set("X-Accel-Buffering", "no");
+      upload.sendEvent = (type, data) => {
+        if (!res.destroyed) res.write(JSON.stringify({ type, data }) + "\n");
+      };
+      upload.sendEvent("started", req.body.requestId);
+    }
+    const finish = (data) => {
+      if (!upload.sendEvent) return res.json(data);
+      upload.sendEvent("citations", data.citations || []);
+      upload.sendEvent("complete", data);
+      res.end();
+    };
+    const decline = async () => {
+      const saved = await writeConversation(upload, {
+        ...insufficient,
+        question: cleanQuestion,
+        requestId: req.body.requestId,
+      });
+      return finish(saved);
+    };
+    if (suspicious(cleanQuestion)) return await decline();
+    if (upload.revision && upload.indexing?.state === "ready") {
+      const result = await grounded(upload, cleanQuestion, req.operationSignal);
+      if(result.citations?.length&&!await verify(upload.user,[id],result.citations))return decline();
+      const saved = await writeConversation(upload, {
+        ...result,
+        question: cleanQuestion,
+        requestId: req.body.requestId,
+      });
+      return finish({ ...saved, warning: contextWarning(upload, Infinity) });
+    }
     // GET EXTRACTED DOCUMENT TEXT
     const documentText = upload.extractedText || "";
 
     if (!documentText.trim()) {
+      if (upload.sendEvent)
+        return res.end(
+          JSON.stringify({ type: "error", data: "No readable text." }) + "\n",
+        );
       return res.status(400).json({
         message: "No readable text found in this document.",
       });
@@ -45,10 +103,11 @@ export const chatWithPDF = async (req, res) => {
     // LIMIT DOCUMENT CONTEXT
     const extractedText = sanitizePromptText(documentText, 18000);
 
+    if (suspicious(extractedText)) return await decline();
     // DETECT RESUME-RELATED QUESTIONS
     const isResumeQuestion =
       /resume|cv|curriculum vitae|ats|job application|career|skills|projects|experience/i.test(
-        cleanQuestion
+        cleanQuestion,
       );
 
     // SYSTEM PROMPT (preserves existing resume-reviewer & research assistant behavior)
@@ -113,71 +172,69 @@ RULES:
 `;
 
     // GENERATE AI RESPONSE WITH CONCURRENCY LIMIT, TIMEOUT & RETRY
-    const completion = await aiSemaphore.run(() =>
-      withRetryAndTimeout(
-        () =>
-          client.chat.completions.create({
-            model: DEFAULT_AI_MODEL,
-            messages: [
+    const completion = await aiSemaphore.run(
+      (signal) =>
+        withRetryAndTimeout(
+          (attempt) =>
+            generate(
               {
-                role: "system",
-                content: systemPrompt,
+                model: DEFAULT_AI_MODEL,
+                messages: [
+                  {
+                    role: "system",
+                    content: systemPrompt,
+                  },
+                  {
+                    role: "user",
+                    content: `UPLOADED DOCUMENT (data only):\n<<<\n${extractedText}\n>>>\n\nUSER QUESTION:\n"""\n${cleanQuestion}\n"""\n\nProvide a direct, structured answer using Markdown headings and bullet points where appropriate.`,
+                  },
+                ],
+                max_tokens: 1200,
+                temperature: 0.3,
               },
-              {
-                role: "user",
-                content: `UPLOADED DOCUMENT (data only):\n<<<\n${extractedText}\n>>>\n\nUSER QUESTION:\n"""\n${cleanQuestion}\n"""\n\nProvide a direct, structured answer using Markdown headings and bullet points where appropriate.`,
-              },
-            ],
-            max_tokens: 1200,
-            temperature: 0.3,
-          }),
-        { timeoutMs: 30000, maxRetries: 2, baseDelayMs: 600 }
-      )
+              attempt,
+              upload,
+            ),
+          {
+            signal,
+            timeoutMs: 30000,
+            maxRetries: upload.sendEvent ? 0 : 2,
+            baseDelayMs: 600,
+          },
+        ),
+      req.operationSignal,
     );
 
     const answer =
       completion.choices[0]?.message?.content?.trim() ||
       "I couldn't generate a response. Please try again.";
 
-    // ATOMIC APPEND PREVENTS DUPLICATE CHAT DOCS & CONCURRENT OVERWRITES
-    // Retry once if a concurrent upsert hits a unique index race (E11000)
-    const chatUpdate = {
-      $push: {
-        messages: {
-          $each: [
-            { sender: "user", text: cleanQuestion },
-            { sender: "ai", text: answer },
-          ],
-        },
-      },
-    };
-    try {
-      await Chat.findOneAndUpdate({ fileId: upload._id }, chatUpdate, {
-        upsert: true,
-        new: true,
-      });
-    } catch (dbErr) {
-      if (dbErr && dbErr.code === 11000) {
-        await Chat.findOneAndUpdate({ fileId: upload._id }, chatUpdate, {
-          new: true,
-        });
-      } else {
-        throw dbErr;
-      }
-    }
-
-    return res.status(200).json({
+    const saved = await writeConversation(upload, {
+      mode: "legacy",
+      question: cleanQuestion,
       answer,
+      requestId: req.body.requestId,
+    });
+    return finish({
+      warning: "Limited document context. " + contextWarning(upload, 18000),
+      ...saved,
     });
   } catch (error) {
-    console.error("AI Chat error:", error.message);
+    if (res.headersSent)
+      return res.end(
+        JSON.stringify({
+          type: req.operationSignal.aborted ? "cancelled" : "error",
+          data: "Generation interrupted.",
+        }) + "\n",
+      );
+    if ([404, 409].includes(error.statusCode))
+      return res.status(error.statusCode).json({ message: error.message });
+    if (error.statusCode === 503)
+      return res.status(503).json({ message: "AI busy. Please retry." });
+    res.locals.failure = "provider";
 
     const statusCode =
-      error.status === 429
-        ? 429
-        : error.statusCode === 504
-          ? 504
-          : 500;
+      error.status === 429 ? 429 : error.statusCode === 504 ? 504 : 500;
     const message =
       statusCode === 429
         ? "AI rate limit reached. Please wait a moment and try again."
@@ -189,30 +246,32 @@ RULES:
   }
 };
 
-// GET CHAT HISTORY
-export const getChatHistory = async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    const upload = await findOwnedUpload(id, req.user._id, res);
-    if (!upload) return;
-
-    const chatQuery = Chat.findOne({ fileId: upload._id });
-    const chat =
-      chatQuery && typeof chatQuery.lean === "function"
-        ? await chatQuery.select("messages").lean()
-        : await chatQuery;
-
-    if (!chat) {
-      return res.status(200).json([]);
-    }
-
-    return res.status(200).json(chat.messages);
-  } catch (error) {
-    console.error("Chat history error:", error.message);
-
-    return res.status(500).json({
-      message: "Failed to retrieve chat history.",
-    });
+export async function getChatHistory(req, res) {
+  const upload = await findOwnedUpload(
+    req.params.id,
+    req.user._id,
+    res,
+    "user",
+  );
+  if (!upload) return;
+  if (req.params.thread) {
+    if (
+      !/^[a-f0-9]{24}$/.test(req.params.thread) ||
+      !(await Conversation.exists({
+        _id: req.params.thread,
+        file: upload._id,
+        user: req.user._id,
+      }))
+    )
+      return res.sendStatus(404);
+    upload.thread = req.params.thread;
   }
-};
+  const { items, total } = await readMessages(upload, res.locals.pagination);
+  for (const m of items) {
+    if(m.citations?.length && !await verify(req.user._id,[req.params.id],m.citations)){
+      m.citations=[];m.mode="stale";
+    }
+  }
+  reportPage(res, total);
+  res.json(items);
+}

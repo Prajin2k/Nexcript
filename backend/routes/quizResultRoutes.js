@@ -1,26 +1,19 @@
-import express
-from "express";
+import { validate } from "../middleware/validate.js";
+import express from "express";
 
-import {
-  protect,
-}
-from "../middleware/authMiddleware.js";
+import { protect } from "../middleware/authMiddleware.js";
 
-import {
-  saveQuizResult,
-}
-from "../controllers/quizResultController.js";
+import { saveQuizResult } from "../controllers/quizResultController.js";
 
-const router =
-  express.Router();
+const router = express.Router();
 
 router.post(
-
   "/save",
 
   protect,
 
-  saveQuizResult
+  validate("submission"),
+  saveQuizResult,
 );
 
 export default router;

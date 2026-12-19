@@ -1,3 +1,4 @@
+import { Revocation, fingerprint } from "../services/session.js";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 import { env } from "../config/env.js";
@@ -23,7 +24,7 @@ export const protect = async (req, res, next) => {
       algorithms: ["HS256"],
     });
 
-    if (!decoded || !decoded.id) {
+    if (!/^[a-f0-9]{24}$/i.test(decoded?.id)) {
       return res.status(401).json({
         message: "Not authorized: invalid token payload.",
       });
@@ -37,9 +38,24 @@ export const protect = async (req, res, next) => {
       });
     }
 
+    req.sessionKey = fingerprint(token);
+    req.sessionExpiry = new Date(decoded.exp * 1000);
+    if (
+      !Number.isFinite(decoded.exp) ||
+      (await Revocation.exists({ _id: req.sessionKey }))
+    ) {
+      return res
+        .status(401)
+        .json({ message: "Session expired. Please login again." });
+    }
     req.user = user;
     next();
   } catch (error) {
+    if (!(error instanceof jwt.JsonWebTokenError)) {
+      return res
+        .status(503)
+        .json({ message: "Session verification unavailable. Please retry." });
+    }
     const message =
       error.name === "TokenExpiredError"
         ? "Session expired. Please login again."

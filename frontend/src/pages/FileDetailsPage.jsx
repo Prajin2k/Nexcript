@@ -27,10 +27,9 @@ function FileDetailsPage() {
       try {
         setLoading(true);
         setError("");
-        const response = await API.get("/history");
-        const list = Array.isArray(response.data) ? response.data : [];
-        const selectedFile = list.find((item) => item._id === id) || null;
-        setFile(selectedFile);
+        if(!/^[a-f0-9]{24}$/i.test(id)) {setFile(null);return;}
+        const {data}=await API.get(`/documents/${id}`);
+        setFile(data);
       } catch (err) {
         const msg = err.response?.data?.message || "Failed to load file details";
         setError(msg);
@@ -42,6 +41,34 @@ function FileDetailsPage() {
 
     fetchFile();
   }, [id]);
+
+  const state=file?.processing?.state;
+  const busy=["queued","running"].includes(state);
+  const indexing=["queued","running"].includes(file?.indexing?.state);
+  const blocked=["failed","empty","cancelled"].includes(state);
+  const [pollError,setPollError]=useState(false);
+  useEffect(()=>{
+    if((!busy&&!indexing)||pollError)return;
+    let active=true,timer,tries=0;
+    const poll=async()=>{
+      try{
+        const {data}=await API.get(`/documents/${id}/status`);
+        if(!active)return;
+        setFile(old=>({...old,...data}));
+        if(++tries>=90)setPollError(true);
+        else if([data.processing.state,data.indexing?.state].some(s=>["queued","running"].includes(s)))timer=setTimeout(poll,5000);
+      }catch{if(active)setPollError(true);}
+    };
+    timer=setTimeout(poll,2000);
+    return ()=>{active=false;clearTimeout(timer);};
+  },[id,busy,indexing,pollError]);
+  const change=async action=>{
+    try{
+      const {data}=await API.post(`/documents/${id}/${action}`);
+      setFile(old=>({...old,[action==="reindex"||indexing?"indexing":"processing"]:data}));
+      setPollError(false);
+    }catch{toast.error("Could not change processing. Check the document again.");}
+  };
 
   if (loading) {
     return (
@@ -67,6 +94,7 @@ function FileDetailsPage() {
   return (
 
     <div className="container py-4">
+      <button className="btn btn-primary float-end" onClick={()=>navigate("/workspace/"+id)}>Open workspace</button>
 
       <button
         className="btn mb-4 back-btn nx-back-btn"
@@ -138,16 +166,28 @@ function FileDetailsPage() {
       }}
     >
 
-      Select an AI feature
-      to continue
+      {!busy&&!blocked&&"Select an AI feature to continue"}
 
     </p>
 
   </div>
 
+  <div role="status" aria-live="polite" className="mb-3">
+    {busy && <p>Processing · {file.processing.stage} {file.processing.totalPages && `${file.processing.visited??0} / ${file.processing.totalPages} pages checked`}</p>}
+    {indexing && <p>Preparing document search {file.indexing.total ? `${file.indexing.done??0} / ${file.indexing.total} sections` : "…"}</p>}
+    {file.indexing?.state==="ready"&&<p>Document search ready</p>}
+    {file.indexing?.state==="failed"&&<p>Search indexing failed. You can retry.</p>}
+    {file.canIndex&&!busy&&!blocked&&!indexing&&<button className="btn btn-outline-primary" onClick={()=>change("reindex")}>{file.indexing?.state==="ready"?"Rebuild search index":"Index document"}</button>}
+    {(busy||indexing) && <button className="btn btn-outline-secondary" onClick={()=>change("cancel")}>Cancel processing</button>}
+    {pollError && (busy||indexing) && <button className="btn btn-primary" onClick={()=>setPollError(false)}>Resume status checks</button>}
+    {blocked && <><p>{file.processing.reason||`Processing ${state}`}</p><button className="btn btn-primary" onClick={()=>change("retry")}>Retry processing</button></>}
+    {file.processing?.coverage!=null&&<p>Readable pages · {file.processing.coverage}% {file.processing.ocrPages>0&&` · OCR on ${file.processing.ocrPages} pages`}</p>}
+    {file.processing?.warnings?.map(w=><p key={w}>{w}</p>)}
+    {(busy||blocked)&&<button className="btn btn-link" onClick={()=>navigate(`/preview/${id}`)}>Preview original</button>}
+  </div>
   {/* ACTION CARDS */}
 
-  <div className="row g-4">
+  <div hidden={busy||blocked} className={busy||blocked?"d-none":"row g-4"}>
 
     {/* PREVIEW */}
 

@@ -1,3 +1,5 @@
+import { enabled } from "../config/queue.js";
+import { digest, schedule, active } from "../services/jobs.js";
 import path from "path";
 import Upload from "../models/Upload.js";
 import { env } from "../config/env.js";
@@ -32,7 +34,24 @@ export const uploadPDF = async (req, res) => {
     });
   }
 
-  let storedObject = null;
+  let storedObject = null,
+    hash;
+  const duplicate = async () => {
+    const existing = await Upload.findOne({
+      user: req.user._id,
+      digest: hash,
+    }).select("title processing");
+    if (!existing) return false;
+    safeUnlink(file.path);
+    res
+      .status(active.includes(existing.processing?.state) ? 202 : 200)
+      .json({
+        upload: existing,
+        duplicate: true,
+        warning: "Already uploaded. Opening your existing document.",
+      });
+    return true;
+  };
 
   try {
     // Verify actual file signature (magic bytes), not just client-supplied MIME header
@@ -46,16 +65,41 @@ export const uploadPDF = async (req, res) => {
       });
     }
 
+    hash = await digest(file.path);
+    if (await duplicate()) return;
+    const background = enabled();
+    const processing = {
+      startedAt: new Date(),
+      ocr: detectedType === "image",
+      warnings: [],
+    };
     let extractedText = "";
 
-    if (detectedType === "pdf") {
-      extractedText = await extractPDFText(file.path);
-    } else if (detectedType === "image") {
-      extractedText = await extractImageText(file.path);
+    if (!background && detectedType === "pdf") {
+      extractedText = await extractPDFText(
+        file.path,
+        processing,
+        req.operationSignal,
+      );
+    } else if (!background && detectedType === "image") {
+      extractedText = await extractImageText(file.path, req.operationSignal);
+      processing.warnings.push(
+        "Image text was read by OCR and may contain errors.",
+      );
     }
 
+    processing.characters = extractedText.length;
+    processing.finishedAt = new Date();
+    processing.state = !extractedText
+      ? "empty"
+      : processing.ocr
+        ? "unknown"
+        : processing.warnings.length
+          ? "partial"
+          : "complete";
     const ext = path.extname(file.originalname || "").toLowerCase();
-    const contentType = CONTENT_TYPES[ext] || file.mimetype || "application/octet-stream";
+    const contentType =
+      CONTENT_TYPES[ext] || file.mimetype || "application/octet-stream";
 
     if (env.STORAGE_BACKEND === "gridfs") {
       storedObject = await uploadFileToStorage({
@@ -78,17 +122,37 @@ export const uploadPDF = async (req, res) => {
       };
     }
 
-    const upload = await Upload.create({
-      title: String(file.originalname || "Untitled").slice(0, 255),
-      fileUrl: storedObject.fileUrl,
-      storageBackend: storedObject.storageBackend,
-      storageId: storedObject.storageId,
-      mimeType: contentType,
-      sizeBytes: storedObject.sizeBytes,
-      extractedText,
-      fileType: detectedType,
-      user: req.user._id,
-    });
+    const save = (data) =>
+      Upload.create({
+        digest: hash,
+        title: String(file.originalname || "Untitled").slice(0, 255),
+        fileUrl: storedObject.fileUrl,
+        storageBackend: storedObject.storageBackend,
+        storageId: storedObject.storageId,
+        mimeType: contentType,
+        sizeBytes: storedObject.sizeBytes,
+        processing,
+        extractedText,
+        fileType: detectedType,
+        user: req.user._id,
+        ...data,
+      });
+    const upload = background
+      ? await schedule("processing", save)
+      : await save({});
+    storedObject = null;
+    if (background)
+      return res
+        .status(202)
+        .json({
+          upload: {
+            _id: upload._id,
+            title: upload.title,
+            processing: upload.processing,
+          },
+          processingId: upload.processing.jobId,
+          message: "Queued for processing.",
+        });
 
     const responseMessage = extractedText
       ? "File Uploaded Successfully"
@@ -98,10 +162,11 @@ export const uploadPDF = async (req, res) => {
 
     return res.status(201).json({
       message: responseMessage,
-      upload,
-      warning: extractedText ? undefined : responseMessage,
+      upload:{...upload.toObject(),digest:undefined},
+      warning: extractedText ? processing.warnings.join(" ") : responseMessage,
     });
   } catch (error) {
+    res.locals.failure = "processing";
     // Clean up local temp file
     safeUnlink(file.path);
 
@@ -110,9 +175,16 @@ export const uploadPDF = async (req, res) => {
       await deleteFileFromStorage(storedObject).catch(() => {});
     }
 
+    if (error.code === 11000 && hash && (await duplicate())) return;
     const statusCode = error.statusCode || 500;
     const message =
-      statusCode >= 500 ? "Failed to process uploaded file." : error.message;
+      statusCode === 504
+        ? "Processing timed out. Try a smaller file."
+        : statusCode === 503
+          ? "Processing is busy. Please retry."
+          : statusCode >= 500
+            ? "Failed to process uploaded file."
+            : error.message;
 
     return res.status(statusCode).json({ message });
   }
@@ -134,7 +206,7 @@ export const saveNotes = async (req, res) => {
       });
     }
 
-    const upload = await findOwnedUpload(fileId, req.user._id, res);
+    const upload = await findOwnedUpload(fileId, req.user._id, res, "aiNotes");
     if (!upload) return;
 
     upload.aiNotes = aiNotes;
@@ -155,7 +227,12 @@ export const serveUploadedFile = async (req, res) => {
     const { id } = req.params;
     const isDownload = req.query.download === "1";
 
-    const upload = await findOwnedUpload(id, req.user._id, res);
+    const upload = await findOwnedUpload(
+      id,
+      req.user._id,
+      res,
+      "fileUrl storageId storageBackend mimeType title",
+    );
     if (!upload) return;
 
     const exists = await fileExistsInStorage(upload);
@@ -165,7 +242,9 @@ export const serveUploadedFile = async (req, res) => {
       });
     }
 
-    const ext = path.extname(upload.title || upload.fileUrl || "").toLowerCase();
+    const ext = path
+      .extname(upload.title || upload.fileUrl || "")
+      .toLowerCase();
     const contentType =
       upload.mimeType || CONTENT_TYPES[ext] || "application/octet-stream";
     const safeFilename = path
@@ -175,7 +254,7 @@ export const serveUploadedFile = async (req, res) => {
     res.setHeader("Content-Type", contentType);
     res.setHeader(
       "Content-Disposition",
-      `${isDownload ? "attachment" : "inline"}; filename="${safeFilename}"`
+      `${isDownload ? "attachment" : "inline"}; filename="${safeFilename}"`,
     );
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Cache-Control", "private, max-age=300");

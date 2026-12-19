@@ -1,3 +1,4 @@
+import {toast} from "react-toastify";
 import axios from "axios";
 
 const resolveApiBaseUrl = () => {
@@ -65,7 +66,12 @@ API.interceptors.request.use(
 
 // Handle expired/invalid sessions gracefully
 API.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (response.data?.warning && /^\/(quiz|chat|flashcards)\//.test(response.config.url)) {
+      toast.info(response.data.warning);
+    }
+    return response;
+  },
   (error) => {
     const status = error.response?.status;
     const requestUrl = error.config?.url || "";
@@ -73,8 +79,9 @@ API.interceptors.response.use(
       requestUrl.includes("/auth/login") ||
       requestUrl.includes("/auth/register");
 
-    if (status === 401 && !isAuthAttempt) {
+    if (status === 401 && !isAuthAttempt && error.config?.headers?.Authorization === "Bearer " + localStorage.getItem("token")) {
       clearApiCache();
+      window.dispatchEvent(new Event("session-ended"));
       localStorage.removeItem("token");
       localStorage.removeItem("userInfo");
       if (
@@ -112,6 +119,8 @@ export const fetchHistory = async ({ force = false, signal } = {}) => {
 
   const reqPromise = API.get("/history", { signal })
     .then((res) => {
+      const total = Number(res.headers["x-total-count"] ?? res.data.length);
+      Object.assign(res.data,{total,nextPage:res.data.length<total?2:null});
       if (responseCache.size >= MAX_CACHE_ENTRIES) {
         const oldestKey = responseCache.keys().next().value;
         responseCache.delete(oldestKey);

@@ -1,7 +1,12 @@
+import research from "./routes/research.js";
+import learning from "./routes/learning.js";
+import workspace from "./routes/workspace.js";
+import { setting } from "./utils/concurrency.js";
+import {closeQueue} from "./config/queue.js";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
-import morgan from "morgan";
+import { trace } from "./middleware/trace.js";
 import rateLimit from "express-rate-limit";
 import mongoose from "mongoose";
 import path from "path";
@@ -10,6 +15,8 @@ import { fileURLToPath } from "url";
 import { env, validateEnv } from "./config/env.js";
 import connectDB from "./config/db.js";
 import { terminateActiveOCRWorkers } from "./services/ocrService.js";
+import documentRoutes from "./routes/documentRoutes.js";
+import collections from "./routes/collections.js";
 import uploadRoutes from "./routes/uploadRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
@@ -39,12 +46,14 @@ export const createApp = () => {
       },
       crossOriginResourcePolicy: { policy: "cross-origin" },
       crossOriginEmbedderPolicy: false,
-    })
+    }),
   );
 
-  if (env.NODE_ENV !== "test") {
-    app.use(morgan(env.NODE_ENV === "production" ? "short" : "combined"));
-  }
+  app.use(trace);
+  app.use("/api", (req, res, next) => {
+    res.set("Cache-Control", "private, no-store");
+    next();
+  });
 
   // CORS allowlist: allow localhost only outside production
   const devOrigins =
@@ -76,52 +85,41 @@ export const createApp = () => {
       },
       credentials: true,
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization"],
-    })
+      allowedHeaders: ["Content-Type", "Authorization", "X-Request-ID"],
+      exposedHeaders: [
+        "X-Request-ID",
+        "X-Page",
+        "X-Page-Size",
+        "X-Total-Count",
+        "Retry-After",
+      ],
+    }),
   );
 
   // Rate limiters
-  const globalLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 150,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: {
-      message: "Too many requests from this IP. Please try again later.",
-    },
-  });
-
-  const authLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 25,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: {
-      message: "Too many authentication attempts. Please try again later.",
-    },
-  });
-
-  const aiLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 40,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: {
-      message: "Too many AI requests. Please wait before trying again.",
-    },
-  });
-
-  const uploadLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 20,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: {
-      message: "Too many file uploads. Please wait before trying again.",
-    },
-  });
-
+  const policy = (name, max) =>
+    rateLimit({
+      windowMs: 900000,
+      max: setting("LIMIT_" + name, max, 10000),
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: { message: "Too many requests. Please try again later." },
+    });
+  const globalLimiter = policy("GLOBAL", 150);
+  const authLimiter = policy("AUTH", 25);
+  const aiLimiter = policy("AI", 40);
+  const readLimiter = policy("READ", 100);
+  const uploadLimiter = policy("UPLOAD", 20);
+  const translationLimiter = policy("TRANSLATE", 40);
   app.use(globalLimiter);
+  app.use((req, res, next) => {
+    const ctrl = new AbortController();
+    req.operationSignal = ctrl.signal;
+    res.once("close", () => {
+      if (!res.writableEnded) ctrl.abort();
+    });
+    next();
+  });
 
   // Body parsing with size limits
   app.use(express.json({ limit: "2mb" }));
@@ -142,14 +140,36 @@ export const createApp = () => {
 
   // Routes (unauthenticated /uploads static serving removed)
   app.use("/api/auth", authLimiter, authRoutes);
-  app.use("/api/upload", uploadLimiter, uploadRoutes);
-  app.use("/api/ai", aiLimiter, aiRoutes);
-  app.use("/api/ai", aiLimiter, translationRoutes);
+  app.use(
+    "/api/upload",
+    (req, res, next) =>
+      (req.method === "GET" || req.method === "HEAD"
+        ? readLimiter
+        : uploadLimiter)(req, res, next),
+    uploadRoutes,
+  );
+  app.use("/api/ai/summary", aiLimiter);
+  app.use("/api/ai", aiRoutes);
+  app.use("/api/ai/translate", translationLimiter);
+  app.use("/api/ai", translationRoutes);
   app.use("/api/quiz", aiLimiter, quizRoutes);
   app.use("/api/quiz-results", quizResultRoutes);
   app.use("/api/quiz-automation", quizAutomationRoutes);
-  app.use("/api/chat", aiLimiter, chatRoutes);
-  app.use("/api/history", historyRoutes);
+  app.use(
+    "/api/chat",
+    (req, res, next) =>
+      (req.method === "GET" ? readLimiter : aiLimiter)(req, res, next),
+    chatRoutes,
+  );
+  app.post("/api/documents/:id/reindex",policy("REINDEX",10));
+  app.post("/api/research",aiLimiter);
+  app.use("/api/research",readLimiter,research);
+  app.post(["/api/learning/notes","/api/learning/exams"],aiLimiter);
+  app.use("/api/learning",readLimiter,learning);
+  app.use("/api/workspace", readLimiter, workspace);
+  app.use("/api/documents", readLimiter, documentRoutes);
+  app.use("/api/history", readLimiter, historyRoutes);
+  app.use("/api", collections);
   app.use("/api/flashcards", aiLimiter, flashcardRoutes);
 
   // 404 handler for unknown routes
@@ -180,13 +200,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
     console.log(`Received ${signal}. Shutting down gracefully...`);
     server.close(async () => {
       try {
+        await closeQueue();
         await terminateActiveOCRWorkers();
         if (mongoose.connection.readyState !== 0) {
           await mongoose.connection.close();
         }
         process.exit(0);
       } catch (err) {
-        console.error("Shutdown error:", err.message);
+        console.error("Shutdown error:", "server failure");
         process.exit(1);
       }
     });
@@ -198,10 +219,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
   process.on("SIGINT", () => gracefulShutdown("SIGINT"));
   process.on("unhandledRejection", (reason) => {
-    console.error("Unhandled Rejection:", reason?.message || reason);
+    console.error("Unhandled Rejection:", "server failure");
   });
   process.on("uncaughtException", (err) => {
-    console.error("Uncaught Exception:", err.message);
+    console.error("Uncaught Exception:", "server failure");
     gracefulShutdown("uncaughtException");
   });
 }

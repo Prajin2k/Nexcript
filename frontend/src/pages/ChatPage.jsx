@@ -1,7 +1,7 @@
 import { memo, useState, useEffect, useRef } from "react";
 import { toast } from "react-toastify";
 import { FaPaperPlane, FaMicrophone } from "react-icons/fa";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import API from "../services/api";
 import ReactMarkdown from "react-markdown";
 import BrandLogo from "../components/BrandLogo";
@@ -26,7 +26,12 @@ const ChatMessageItem = memo(function ChatMessageItem({ msg }) {
             boxShadow: "0 2px 5px rgba(0,0,0,0.1)",
           }}
         >
-          <ReactMarkdown>{msg.text}</ReactMarkdown>
+          <ReactMarkdown skipHtml disallowedElements={["img"]}>{msg.text}</ReactMarkdown>
+          {msg.mode==="legacy"&&<small>Limited context · no verified references</small>}
+          {msg.citations?.map((c,i)=><div key={i} className="mt-2 small">
+            <Link to={`/preview/${c.document}${c.page?"?page="+c.page:""}`}>[{i+1}] {c.title}{c.page?` · Page ${c.page}`:""}{c.method==="ocr"?" · OCR":""}</Link>
+            <div>{c.excerpt}</div>
+          </div>)}
         </div>
 
         <div
@@ -62,6 +67,9 @@ setListening] =
 
   // AUTO SCROLL & TIMER REF
   const chatEndRef = useRef(null);
+  const [historyPage,setHistoryPage]=useState(1);
+  const [loadingOlder,setLoadingOlder]=useState(false);
+  const prepending=useRef(false);
   const typingTimerRef = useRef(null);
 
   useEffect(() => {
@@ -80,7 +88,10 @@ setListening] =
         const response = await API.get(`/chat/${id}`, {
           signal: controller.signal,
         });
-        setMessages(Array.isArray(response.data) ? response.data : []);
+        const last=Math.max(1,Math.ceil(Number(response.headers["x-total-count"]||0)/Number(response.headers["x-page-size"]||20)));
+        const {data}=last>1?await API.get(`/chat/${id}`,{params:{page:last},signal:controller.signal}):response;
+        setHistoryPage(last);
+        setMessages(Array.isArray(data)?data:[]);
       } catch (error) {
         if (error?.name !== "CanceledError" && error?.code !== "ERR_CANCELED") {
           toast.error(error.response?.data?.message || "Failed to load chat history");
@@ -93,11 +104,22 @@ setListening] =
   }, [id]);
   useEffect(() => {
 
+    if(prepending.current){prepending.current=false;return;}
     chatEndRef.current?.scrollIntoView({
       behavior: "smooth",
     });
 
   }, [messages]);
+  const older=async()=>{
+    setLoadingOlder(true);
+    try{
+      const {data}=await API.get(`/chat/${id}`,{params:{page:historyPage-1}});
+      prepending.current=true;
+      setMessages(current=>[...data,...current]);
+      setHistoryPage(historyPage-1);
+    }catch{toast.error("Could not load earlier messages.");}
+    finally{setLoadingOlder(false);}
+  };
   const typeMessage = (fullText, messageId) => {
     if (typingTimerRef.current) {
       clearInterval(typingTimerRef.current);
@@ -152,7 +174,7 @@ setListening] =
 
       // API CALL
       const response = await API.post(`/chat/${id}`, {
-        question: askedQuestion,
+        question: askedQuestion, requestId:crypto.randomUUID(),
       });
 
       const answerText = response.data?.answer || "";
@@ -160,7 +182,7 @@ setListening] =
 
       // Append placeholder AI message immutably BEFORE starting typing timer
       const aiMessage = {
-        _clientId: aiMessageId,
+        _clientId: aiMessageId,mode:response.data.mode,citations:response.data.citations,
         sender: "ai",
         text: "",
         time: new Date().toLocaleTimeString(),
@@ -267,6 +289,7 @@ const startListening = () => {
 }}
       >
 
+        {historyPage>1 && <button className="btn btn-outline-primary" disabled={loadingOlder} onClick={older}>Earlier messages</button>}
         {messages.map((msg, index) => (
           <ChatMessageItem key={msg._id || index} msg={msg} />
         ))}

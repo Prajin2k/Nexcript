@@ -1,3 +1,4 @@
+import { setting } from "../utils/concurrency.js";
 import OpenAI from "openai";
 import { env } from "./env.js";
 
@@ -19,7 +20,7 @@ export const getGroqClient = () => {
   cachedClient = new OpenAI({
     apiKey: env.GROQ_API_KEY,
     baseURL: "https://api.groq.com/openai/v1",
-    timeout: 30000,
+    timeout: setting("PROVIDER_MS", 30000),
     maxRetries: 0, // Managed explicitly by withRetryAndTimeout
   });
 

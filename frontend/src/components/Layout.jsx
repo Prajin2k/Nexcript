@@ -21,6 +21,9 @@ function Layout({ children }) {
     { name: "Dashboard", path: "/dashboard" },
     { name: "Upload", path: "/upload" },
     { name: "Files", path: "/files" },
+    {name:"Library",path:"/library"},
+    {name:"Research",path:"/research"},
+    {name:"Learning",path:"/learn"},
   ];
 
   return (
@@ -101,7 +104,7 @@ function Layout({ children }) {
         <div
           className="flex-grow-1 p-4 d-flex flex-column"
           style={{
-            background: "var(--nx-bg)",
+            minWidth:0,background: "var(--nx-bg)",
             color: "var(--nx-text)",
             minHeight: "100vh",
           }}

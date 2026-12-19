@@ -1,8 +1,10 @@
+import {cache} from "../services/queries";
 import { Link, useNavigate } from "react-router-dom";
 import { FaBars, FaMoon, FaSun } from "react-icons/fa";
 import { useTheme } from "../context/ThemeContext";
 import BrandLogo from "./BrandLogo";
-import { clearApiCache } from "../services/api";
+import {toast} from "react-toastify";
+import API, { clearApiCache } from "../services/api";
 
 function Navbar({ setSidebarOpen }) {
   const navigate = useNavigate();
@@ -16,7 +18,9 @@ function Navbar({ setSidebarOpen }) {
   }
 
   const logoutHandler = () => {
-    clearApiCache();
+    const token=localStorage.getItem("token");
+    if(token) API.post("/auth/logout",{}, {headers:{Authorization:"Bearer "+token},timeout:5000}).catch(()=>toast.warning("Signed out locally. Server logout could not be confirmed."));
+    clearApiCache();cache.clear();
     localStorage.removeItem("token");
     localStorage.removeItem("userInfo");
     navigate("/login", { replace: true });

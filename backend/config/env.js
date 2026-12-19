@@ -5,13 +5,14 @@ dotenv.config();
 const REQUIRED_ENV_VARS = ["MONGO_URI", "JWT_SECRET", "GROQ_API_KEY"];
 
 export const validateEnv = () => {
+  if (process.env.NODE_ENV === "production") checkProduction(process.env);
   const missing = REQUIRED_ENV_VARS.filter(
-    (key) => !process.env[key] || !String(process.env[key]).trim()
+    (key) => !process.env[key] || !String(process.env[key]).trim(),
   );
 
   if (missing.length > 0) {
     throw new Error(
-      `Missing required environment variable(s): ${missing.join(", ")}`
+      `Missing required environment variable(s): ${missing.join(", ")}`,
     );
   }
 };
@@ -51,3 +52,50 @@ export const env = {
     return Number.isInteger(val) && val >= 0 ? val : 1;
   },
 };
+
+export function checkProduction(config) {
+  const origins = (config.FRONTEND_URL || "").split(",").map((s) => s.trim());
+  if (
+    !origins.every((s) => {
+      try {
+        return (
+          new URL(s).origin === s &&
+          s.startsWith("https://") &&
+          !s.includes("*")
+        );
+      } catch {
+        return false;
+      }
+    })
+  )
+    throw Error("Specify exact HTTPS frontend origins");
+  if (
+    !config.JWT_SECRET ||
+    config.JWT_SECRET.includes("replace-with") ||
+    config.JWT_SECRET.length < 32 ||
+    new Set(config.JWT_SECRET).size < 12
+  )
+    throw Error("Replace weak signing secret");
+  if (!/^\d$/.test(config.TRUST_PROXY || ""))
+    throw Error("Specify trusted proxy hop count");
+  if (
+    config.DOCUMENT_WORKER === "1" &&
+    !/^rediss:\/\//.test(config.REDIS_URL || "")
+  )
+    throw Error("Configure Redis TLS");
+  if (config.EMBED_PROVIDER === "http") {
+    const url = new URL(config.EMBED_URL);
+    if (
+      !config.EMBED_MODEL ||
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      url.hostname !== config.EMBED_ALLOWED_HOST ||
+      !url.hostname.includes(".") ||
+      /^[\d.]+$/.test(url.hostname)
+    )
+      throw Error("Configure a reviewed embedding hostname");
+  }
+}

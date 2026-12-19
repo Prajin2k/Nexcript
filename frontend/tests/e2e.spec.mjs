@@ -28,7 +28,12 @@ const setupApiMocks = async (page, { emptyFilesInitially = false } = {}) => {
         body: JSON.stringify({
           message: "Login successful",
           token: "mock-jwt-token",
-          user: { id: "u1", name: "Test Student", email: "test@example.com", role: "student" },
+          user: {
+            id: "u1",
+            name: "Test Student",
+            email: "test@example.com",
+            role: "student",
+          },
         }),
       });
     }
@@ -39,11 +44,19 @@ const setupApiMocks = async (page, { emptyFilesInitially = false } = {}) => {
         contentType: "application/json",
         body: JSON.stringify({
           message: "User registered successfully",
-          user: { id: "u1", name: "Test Student", email: "test@example.com", role: "student" },
+          user: {
+            id: "u1",
+            name: "Test Student",
+            email: "test@example.com",
+            role: "student",
+          },
         }),
       });
     }
 
+    if (url.endsWith("/api/documents/" + SAMPLE_FILE_ID))
+      return route.fulfill({ json: files[0] });
+    if (url.endsWith("/api/auth/logout")) return route.fulfill({ status: 204 });
     if (url.endsWith("/api/history") && method === "GET") {
       return route.fulfill({
         status: 200,
@@ -72,7 +85,10 @@ const setupApiMocks = async (page, { emptyFilesInitially = false } = {}) => {
       return route.fulfill({
         status: 201,
         contentType: "application/json",
-        body: JSON.stringify({ message: "File Uploaded Successfully", upload: uploaded }),
+        body: JSON.stringify({
+          message: "File Uploaded Successfully",
+          upload: uploaded,
+        }),
       });
     }
 
@@ -84,13 +100,19 @@ const setupApiMocks = async (page, { emptyFilesInitially = false } = {}) => {
       });
     }
 
-    if (url.includes(`/api/ai/summary/${SAMPLE_FILE_ID}`) && method === "POST") {
+    if (
+      url.includes(`/api/ai/summary/${SAMPLE_FILE_ID}`) &&
+      method === "POST"
+    ) {
       const summary = "- **Core Concept:** Node.js runs on V8.";
       if (files[0]) files[0].summary = summary;
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ summary }),
+        body: JSON.stringify({
+          summary,
+          warning: "Partial summary. Some content was omitted.",
+        }),
       });
     }
 
@@ -98,7 +120,9 @@ const setupApiMocks = async (page, { emptyFilesInitially = false } = {}) => {
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ translation: "- **Concept Clé:** Node.js fonctionne sur V8." }),
+        body: JSON.stringify({
+          translation: "- **Concept Clé:** Node.js fonctionne sur V8.",
+        }),
       });
     }
 
@@ -109,7 +133,10 @@ const setupApiMocks = async (page, { emptyFilesInitially = false } = {}) => {
         body: JSON.stringify({
           flashcards: [
             { question: "What engine powers Node.js?", answer: "Chrome V8" },
-            { question: "What I/O model does Node.js use?", answer: "Event-driven non-blocking I/O" },
+            {
+              question: "What I/O model does Node.js use?",
+              answer: "Event-driven non-blocking I/O",
+            },
           ],
         }),
       });
@@ -120,12 +147,13 @@ const setupApiMocks = async (page, { emptyFilesInitially = false } = {}) => {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
+          attemptId: SAMPLE_FILE_ID,
           difficulty: "hard",
           quiz: [
             {
               question: "Which engine executes JavaScript in Node.js?",
               options: ["SpiderMonkey", "V8", "JavaScriptCore", "Chakra"],
-              answer: "V8",
+              id: 0,
             },
           ],
         }),
@@ -133,6 +161,11 @@ const setupApiMocks = async (page, { emptyFilesInitially = false } = {}) => {
     }
 
     if (url.endsWith("/api/quiz-results/save") && method === "POST") {
+      expect(route.request().postDataJSON()).toEqual({
+        fileId: SAMPLE_FILE_ID,
+        attemptId: SAMPLE_FILE_ID,
+        answers: [{ id: 0, option: "V8" }],
+      });
       return route.fulfill({
         status: 201,
         contentType: "application/json",
@@ -203,7 +236,9 @@ test.describe("Nexcript Production Build E2E Regression Suite", () => {
       await page.getByText(cardTitle).first().click();
       await expect(page).toHaveURL(new RegExp(`/select-file/${feature}`));
       await expect(page.getByText("No Documents Uploaded Yet")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Upload Document" })).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Upload Document" }),
+      ).toBeVisible();
     }
 
     expect(pageErrors).toEqual([]);
@@ -230,6 +265,7 @@ test.describe("Nexcript Production Build E2E Regression Suite", () => {
     await expect(page).toHaveURL(new RegExp(`/summary/${SAMPLE_FILE_ID}`));
     await expect(page.getByText("Node.js runs on V8")).toBeVisible();
 
+    await expect(page.getByText(/Partial summary/)).toBeVisible();
     await page.locator("select").selectOption("French");
     await expect(page.getByText("Node.js fonctionne sur V8")).toBeVisible();
 
@@ -243,20 +279,30 @@ test.describe("Nexcript Production Build E2E Regression Suite", () => {
     // Quiz
     await page.goto(`${baseUrl}/quiz/${SAMPLE_FILE_ID}`);
     await page.getByRole("button", { name: "Hard" }).click();
-    await expect(page.getByText("Which engine executes JavaScript in Node.js?")).toBeVisible();
+    await expect(
+      page.getByText("Which engine executes JavaScript in Node.js?"),
+    ).toBeVisible();
     await page.getByRole("button", { name: "V8" }).click();
     await page.getByRole("button", { name: "Next Question" }).click();
     await expect(page.getByText("Quiz Completed")).toBeVisible();
 
     // Chat + Resume Reviewer + Voice Input fallback/mock
     await page.goto(`${baseUrl}/chat/${SAMPLE_FILE_ID}`);
-    await page.fill('input[placeholder="Ask a question..."]', "What engine powers Node.js?");
+    await page.fill(
+      'input[placeholder="Ask a question..."]',
+      "What engine powers Node.js?",
+    );
     await page.press('input[placeholder="Ask a question..."]', "Enter");
     await expect(page.getByText(/V8 powers Node\.js/)).toBeVisible();
 
-    await page.fill('input[placeholder="Ask a question..."]', "Review my resume ATS formatting");
+    await page.fill(
+      'input[placeholder="Ask a question..."]',
+      "Review my resume ATS formatting",
+    );
     await page.press('input[placeholder="Ask a question..."]', "Enter");
-    await expect(page.getByText(/Review my resume ATS formatting/)).toBeVisible();
+    await expect(
+      page.getByText(/Review my resume ATS formatting/),
+    ).toBeVisible();
 
     // Voice input unsupported fallback check
     await page.evaluate(() => {
@@ -264,7 +310,9 @@ test.describe("Nexcript Production Build E2E Regression Suite", () => {
       delete window.webkitSpeechRecognition;
     });
     await page.getByRole("button", { name: "Voice input" }).click();
-    await expect(page.getByText(/Speech Recognition not supported/i)).toBeVisible();
+    await expect(
+      page.getByText(/Speech Recognition not supported/i),
+    ).toBeVisible();
 
     // Invalid file ID guard (must not spin forever or crash)
     await page.goto(`${baseUrl}/file/nonexistent-id-123`);
@@ -288,4 +336,149 @@ test.describe("Nexcript Production Build E2E Regression Suite", () => {
 
     expect(pageErrors).toEqual([]);
   });
+});
+
+test("registration, upload, preview and temporary session outage", async ({
+  page,
+}) => {
+  const root = process.env.E2E_BASE_URL || "http://127.0.0.1:4173";
+  await setupApiMocks(page);
+  await page.goto(root + "/register");
+  for (const [name, value] of Object.entries({
+    name: "Sample Student",
+    email: "student@example.com",
+    password: "Password123!",
+    confirmPassword: "Password123!",
+  })) {
+    await page.fill("input[name=" + name + "]", value);
+  }
+  await page.click('button[type="submit"]');
+  await expect(page).toHaveURL(/\/login/);
+  await page.fill('input[name="email"]', "student@example.com");
+  await page.fill('input[name="password"]', "Password123!");
+  await page.click('button[type="submit"]');
+  await expect(page).toHaveURL(/\/dashboard/);
+  await page.goto(root + "/upload");
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "uploaded-doc.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4"),
+    });
+  await page.getByRole("button", { name: "Upload File", exact: true }).click();
+  await expect(page.getByText("uploaded-doc.pdf").first()).toBeVisible();
+  await page.goto(root + "/preview/" + SAMPLE_FILE_ID);
+  await expect(
+    page.getByRole("link", { name: "Open PDF Preview" }),
+  ).toHaveAttribute("href", /^blob:/);
+  await page.route("**/api/history", (route) =>
+    route.fulfill({
+      status: 503,
+      json: { message: "Session verification unavailable." },
+    }),
+  );
+  const outage = page.waitForResponse((response) => response.status() === 503);
+  await page.goto(root + "/files");
+  await outage;
+  await expect(page.getByText("Failed to load files").first()).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("token"))).toBe(
+    "mock-jwt-token",
+  );
+  await expect(page).toHaveURL(/\/files/);
+});
+
+test("document progress handles failure, retry and completion", async ({
+  page,
+}) => {
+  await setupApiMocks(page);
+  await page.addInitScript(() => {
+    localStorage.setItem("token", "local-test");
+    localStorage.setItem("userInfo", "{}");
+  });
+  const doc = "**/api/documents/" + SAMPLE_FILE_ID;
+  await page.route(doc, (route) =>
+    route.fulfill({
+      json: {
+        _id: SAMPLE_FILE_ID,
+        title: "Fixture",
+        processing: { state: "failed", reason: "Check source" },
+      },
+    }),
+  );
+  await page.route(doc + "/retry", (route) =>
+    route.fulfill({ status: 202, json: { state: "queued", stage: "queued" } }),
+  );
+  await page.route(doc + "/status", (route) =>
+    route.fulfill({
+      json: { processing: { state: "complete", coverage: 100, ocrPages: 1 } },
+    }),
+  );
+  await page.goto(
+    (process.env.E2E_BASE_URL || "http://127.0.0.1:4173") +
+      "/file/" +
+      SAMPLE_FILE_ID,
+  );
+  await page.getByText("Retry processing").click();
+  await expect(page.getByText(/Processing · queued/)).toBeVisible();
+  await expect(page.getByText(/Readable pages · 100%/)).toBeVisible();
+});
+
+test("reindex status and citation link target a protected PDF page", async ({
+  page,
+}) => {
+  await setupApiMocks(page);
+  await page.addInitScript(() => {
+    localStorage.setItem("token", "local-test");
+    localStorage.setItem("userInfo", "{}");
+  });
+  const doc = "**/api/documents/" + SAMPLE_FILE_ID;
+  await page.route(doc, (route) =>
+    route.fulfill({
+      json: {
+        _id: SAMPLE_FILE_ID,
+        title: "Notes.pdf",
+        fileType: "pdf",
+        canIndex: true,
+        processing: { state: "complete" },
+        indexing: { state: "failed" },
+      },
+    }),
+  );
+  await page.route(doc + "/reindex", (route) =>
+    route.fulfill({ status: 202, json: { state: "queued" } }),
+  );
+  await page.route(doc + "/status", (route) =>
+    route.fulfill({
+      json: { processing: { state: "complete" }, indexing: { state: "ready" } },
+    }),
+  );
+  const root = process.env.E2E_BASE_URL || "http://127.0.0.1:4173";
+  await page.goto(root + "/file/" + SAMPLE_FILE_ID);
+  await page.getByText("Index document", { exact: true }).click();
+  await expect(page.getByText("Document search ready")).toBeVisible();
+  await page.route("**/api/chat/" + SAMPLE_FILE_ID, (route) =>
+    route.fulfill({
+      json: [
+        {
+          sender: "ai",
+          text: "A greeting [1]",
+          citations: [
+            {
+              document: SAMPLE_FILE_ID,
+              title: "Notes.pdf",
+              page: 2,
+              excerpt: "HELLO WORLD",
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  await page.goto(root + "/chat/" + SAMPLE_FILE_ID);
+  await expect(page.getByText("HELLO WORLD")).toBeVisible();
+  await page.getByRole("link", { name: /Notes.pdf/ }).click();
+  await expect(
+    page.getByRole("link", { name: /Open PDF Preview/ }),
+  ).toHaveAttribute("href", /^blob:.*#page=2$/);
 });

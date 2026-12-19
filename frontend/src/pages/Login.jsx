@@ -38,6 +38,7 @@ export default function Login() {
     setSubmitting(true);
     const data = await loginUser(formData);
 
+    window.dispatchEvent(new Event("session-ended"));
     localStorage.setItem("token", data.token);
 
     localStorage.setItem(

@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import { useNavigate, useParams } from "react-router-dom";
-import { fetchAuthenticatedFileBlobUrl, fetchHistory } from "../services/api";
+import { useSearchParams, useNavigate, useParams } from "react-router-dom";
+import API, { fetchAuthenticatedFileBlobUrl } from "../services/api";
 import { BrandLoader } from "../components/BrandLogo";
 
 function PreviewPage() {
   const navigate = useNavigate();
+  const [params]=useSearchParams();
+  const page=Number(params.get("page"));
   const { id } = useParams();
 
   const [file, setFile] = useState(null);
@@ -21,11 +23,7 @@ function PreviewPage() {
 
     const fetchFile = async () => {
       try {
-        const historyData = await fetchHistory({ signal: controller.signal });
-        const selectedFile = (Array.isArray(historyData) ? historyData : []).find(
-          (item) => item._id === id
-        );
-
+        const {data:selectedFile}=await API.get(`/documents/${id}`,{signal:controller.signal});
         if (!active) return;
 
         if (!selectedFile) {
@@ -123,7 +121,7 @@ function PreviewPage() {
         <div className="text-center d-flex justify-content-center gap-3 flex-wrap">
           {blobUrl && (
             <a
-              href={blobUrl}
+              href={Number.isInteger(page)&&page>0?`${blobUrl}#page=${page}`:blobUrl}
               target="_blank"
               rel="noreferrer"
               className="btn"
@@ -137,7 +135,7 @@ function PreviewPage() {
                 textDecoration: "none",
               }}
             >
-              Open PDF Preview
+              Open PDF Preview{Number.isInteger(page)&&page>0?` · Page ${page}`:""}
             </a>
           )}
           <button

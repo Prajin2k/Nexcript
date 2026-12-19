@@ -19,58 +19,48 @@ flowchart TB
     end
 
     Render --> API
-    API -->|"Mongoose 9"| Atlas[("MongoDB Atlas\nUsers, Uploads, Chats, QuizResults")]
+    API -->|"Mongoose 9"| Atlas[("MongoDB Atlas\nUsers, Uploads, Conversations, Messages, QuizResults")]
     API -->|"GridFSBucket"| GridFS[("MongoDB GridFS\nPrivate File Binary Chunks")]
     AI -->|"OpenAI-Compatible SDK"| Groq["Groq Cloud LLM"]
 ```
 
 ---
 
-## 2. Document Processing & OCR Pipeline
-
-Uploads are handled via `POST /api/upload/pdf` (`upload.single("pdf")`, field name `pdf` for both PDFs and supported images).
+## 2. Optional background processing
 
 ```mermaid
 flowchart TD
-    A["Client selects PDF / PNG / JPG / JPEG (<= 10 MB)"] --> B["Multer disk temp + JWT protect"]
-    B --> C["Extension + Magic-Byte Validation"]
-    C -->|Invalid| E1["400 Bad Request + temp cleanup"]
-    C -->|Valid PDF| D1["pdfService.extractPDFText\n(pdfjs-dist, isEvalSupported: false, max 150 pages)"]
-    C -->|Valid Image| D2["Dimension & Pixel Guard\n(MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS)"]
-    D2 --> D3["ocrService.extractImageText\n(Tesseract.js 'eng' worker, OCR_CONCURRENCY=1, 45s timeout)"]
-    D1 -->|Corrupted / 0-byte| E1
-    D1 -->|Selectable text or empty scanned PDF| F["Store binary in MongoDB GridFS (or local)"]
-    D3 -->|Corrupted / Timeout / Busy| E2["400 / 503 / 504 + worker & temp cleanup"]
-    D3 -->|Extracted text or empty| F
-    F --> G["Create Upload document in MongoDB + remove temp file"]
-    G --> H["201 Created (ready for AI features or warning if no readable text)"]
+  API[Authenticated upload] --> Store[GridFS and Upload work record]
+  Store --> Dispatch[Publish or reconcile]
+  Dispatch --> Redis[BullMQ on Redis]
+  Redis --> Worker[Document worker]
+  Worker --> Pages[PDF text or page OCR]
+  Pages --> Metadata[Offsets, quality and private thumbnail]
+  Metadata --> Search[Embed and publish chunk revision]
+  Metadata --> Summary[Requested section summaries and reduction]
+  API --> Status[Owner status polling]
+  Status --> Store
 ```
 
-### Verified Extraction Behavior
-- **Single-Page & Multi-Page PDFs:** `pdfService.js` reads up to `150` pages per document using `pdfjs-dist/legacy/build/pdf.mjs` (`isEvalSupported: false`, `verbosity: 0`, `useSystemFonts: true`), calls `page.cleanup?.()` per page, and destroys the PDF document in `finally`.
-- **Scanned / Blank-Text PDFs:** `pdfjs-dist` extracts selectable text only. Scanned image-only PDFs do **not** trigger automatic PDF-to-image OCR; instead, the upload succeeds with an informative warning (`"File uploaded, but no selectable text was found (this may be a scanned/image-based PDF)."`).
-- **Empty & Corrupted PDFs:** Zero-byte or malformed/encrypted PDFs throw a `400` error (`"Uploaded PDF file is empty."` or `"Could not read PDF file. It may be corrupted, encrypted, or malformed."`).
-- **Image OCR:** `ocrService.js` checks image dimensions (`MAX_IMAGE_DIMENSION` and `env.MAX_IMAGE_PIXELS`) before queuing a `tesseract.js` (`eng`) worker behind `ocrSemaphore` (`OCR_CONCURRENCY=1`, `MAX_OCR_QUEUE=5`, `OCR_TIMEOUT_MS=45000`). Workers are terminated in `finally` and on server shutdown.
+## 3. Evidence selection
 
----
+The API checks the owner and document before searching its active revision. Cosine and term candidates are fused, reranked and deduplicated. The server verifies quoted evidence and resolves page numbers. The [operations guide](PROCESSING.md) describes limits, fallback behavior and testing.
 
-## 3. Contextual AI Processing Architecture
+### Synchronous and legacy paths
 
-Nexcript uses **contextual LLM processing** via the Groq OpenAI-compatible SDK (`openai`), **not** vector embeddings or semantic Retrieval-Augmented Generation (RAG). `backend/services/ragService.js` is an empty placeholder file.
-
-### AI Summarization (`POST /api/ai/summary/:id`)
+#### AI Summarization (`POST /api/ai/summary/:id`)
 1. Authenticates user (`protect`) and verifies document ownership (`findOwnedUpload`).
-2. Returns cached `upload.summary` immediately if already generated.
+2. Returns cached `upload.summary` unless flagged partial.
 3. Otherwise splits `upload.extractedText` into bounded chunks (`chunkService.js`), sanitizes untrusted document text (`sanitizePromptText`, 7,000 chars per call), and calls `generateAISummary` through `aiSemaphore` with retry/timeout (`withRetryAndTimeout`, 30s timeout, 2 retries).
 4. Combines chunk summaries when needed, persists `upload.summary`, and returns the Markdown summary.
 
-### Document Chat (`POST /api/chat/:id` & `GET /api/chat/:id`)
+#### Document Chat (`POST /api/chat/:id` & `GET /api/chat/:id`)
 1. Verifies JWT and ownership (`findOwnedUpload`).
 2. Sanitizes `upload.extractedText` (bounded to `18,000` characters) and detects whether the user's question is resume/career-related or general research.
 3. Sends system instructions + delimited untrusted document text + user question to Groq under `aiSemaphore`.
-4. Atomically appends the `user` and `ai` messages to the `Chat` document (`findOneAndUpdate` with `upsert: true` and duplicate-key retry fallback).
+4. Store a pair of messages and advance the conversation count in one MongoDB transaction. See [V2 operations](V2.md) for migration, indexes, tracing and rollback.
 
-### Quiz & Flashcard Generation (`GET /api/quiz/:id`, `GET /api/flashcards/:id`)
+#### Quiz & Flashcard Generation (`GET /api/quiz/:id`, `GET /api/flashcards/:id`)
 - **Quizzes:** Supports `difficulty` (`easy`, `moderate`, `hard`), prompts Groq for structured 5-question MCQ JSON, parses/validates the JSON (`aiHelpers`), and returns questions. Scores are saved via `POST /api/quiz-results/save` into `QuizResult`.
 - **Flashcards:** Returns cached `upload.flashcards` if present; otherwise generates a 10-card JSON deck, validates structure, persists to `Upload.flashcards`, and returns it.
 - **Translation (`POST /api/ai/translate`):** Validates target language against an allowlist and translates summary text via Groq.
@@ -83,7 +73,9 @@ Nexcript uses **contextual LLM processing** via the Groq OpenAI-compatible SDK (
 erDiagram
     USER ||--o{ UPLOAD : owns
     USER ||--o{ QUIZ_RESULT : submits
-    UPLOAD ||--o| CHAT : has
+    UPLOAD ||--o{ CHAT : legacy
+    UPLOAD ||--o| CONVERSATION : has
+    CONVERSATION ||--o{ MESSAGE : contains
     UPLOAD ||--o{ QUIZ_RESULT : evaluated_on
     UPLOAD ||--o| GRIDFS_FILE : stored_in
 
@@ -105,6 +97,8 @@ erDiagram
         number sizeBytes
         string fileType
         string extractedText
+        object processing
+        string summaryStatus
         string summary
         array flashcards
     }
@@ -117,6 +111,7 @@ erDiagram
         ObjectId _id
         ObjectId user
         ObjectId file
+        string state
         number score
         number total
         number percentage
@@ -130,7 +125,7 @@ erDiagram
 ```
 
 - **Why GridFS:** Ephemeral container filesystems (such as Render) lose local disk uploads across deploys/restarts. Storing binaries in MongoDB GridFS (`STORAGE_BACKEND=gridfs`) keeps files persistent and streams them through authenticated `GET /api/upload/file/:id` responses (never via public `/uploads`).
-- **Deletion Cleanup (`DELETE /api/history/:id`):** Verifies ownership, deletes the GridFS object (or legacy local file), and runs `Promise.all` to delete associated `Chat`, `QuizResult`, and `Upload` records.
+- **Deletion cleanup** removes related database records in one transaction, then removes the binary.
 
 ---
 
@@ -140,7 +135,7 @@ Implemented in [frontend/src/services/api.js](file:///d:/Project/Nexcript/fronte
 - **What Is Cached:** `GET /history` metadata list via `fetchHistory({ force, signal })`.
 - **Cache Key & Isolation:** Keyed by `${token}:${"/history"}` so switching users or logging out never leaks cached data across accounts.
 - **Bounded TTL & Size:** `30,000 ms` TTL and `MAX_CACHE_ENTRIES = 20` (evicts oldest entry when full).
-- **In-Flight Deduplication:** Concurrent mounts (e.g., `Dashboard`, `FilesPage`, `SelectFilePage`, `PreviewPage`) share a single `inFlightGets` Promise instead of firing duplicate requests.
+- **In-Flight Deduplication:** Concurrent mounts (e.g., `Dashboard`, `FilesPage`, `SelectFilePage`) share a single `inFlightGets` Promise instead of firing duplicate requests.
 - **Invalidation & Failure Handling:** Automatically clears cache and in-flight map on any non-`GET` mutation (`POST`, `PUT`, `PATCH`, `DELETE`), on `401` responses, and on `logoutHandler` (`clearApiCache()`). Failed requests remove the `inFlightGets` entry in `finally` so retries succeed cleanly.
 
 ---
@@ -152,3 +147,50 @@ Implemented in [frontend/src/services/api.js](file:///d:/Project/Nexcript/fronte
 - **PDF.js & Upload Hardening:** `pdfjs-dist@6.5.438` (upgraded from `5.7.284`), `isEvalSupported: false`, `verbosity: 0`, magic-byte signature validation (`%PDF-`, PNG, JPEG), 10 MB Multer limit, and image pixel/dimension caps.
 - **HTTP & Rate Limiting:** Helmet security headers, strict `FRONTEND_URL` CORS allowlist, `2mb` JSON/URL-encoded body limits, and tiered `express-rate-limit` limiters (global `150`, auth `25`, AI `40`, upload `20` per 15 min).
 - **SEO & Crawler Privacy:** Public landing page `/` is statically prerendered (`index, follow`), while `/login`, `/register`, and all authenticated routes serve `app.html` with `X-Robots-Tag: noindex, nofollow` and `<meta name="robots" content="noindex, nofollow" />`.
+
+## Workspace and study data flow
+
+```mermaid
+flowchart TD
+  Client[React workspace] --> Query[TanStack Query]
+  Query --> Owned[Owner-scoped API]
+  Client --> Stream[Authenticated Fetch stream]
+  Stream --> Evidence[Grounded claims or legacy response]
+  Evidence --> History[Transactional message pair]
+  Owned --> Reader[Private blob and PDF.js reader]
+  Owned --> Materials[Evidence selection]
+  Materials --> Notes[Saved notes]
+  Materials --> Exam[Private question snapshot]
+  Exam --> Grade[Server grading]
+  Owned --> Cards[Review and schedule transaction]
+  Cards --> Dashboard[Study dashboard]
+  Grade --> Dashboard
+```
+
+See [workspace and study operations](WORKSPACE.md) for limits and rollback.
+
+## Research execution
+
+```mermaid
+flowchart TD
+  U[Research form] --> A[Validate session and file ownership]
+  A --> B[Reserve quota and run key]
+  B --> C{Requested mode}
+  C -->|Research| D[Search each selected file]
+  D --> E[Generate findings or show excerpts]
+  E --> F[Verify quotes against current sources]
+  C -->|Plan| G[Read recent learning evidence]
+  G --> H[Build calendar and optional explanation]
+  F --> I[Publish under transaction]
+  H --> I
+  I --> J[Owner history]
+  J --> K[Confirm retention or deletion]
+```
+
+The server chooses the sequence. The model cannot invoke arbitrary tools. See backend/research/tools.js for the frozen registry, Zod inputs and outputs, deadlines and duplicate guards. Search uses isolated retrieval per document, at most two 850-character passages each. Unindexed material uses a 60,000-character prefix and may use opening passages for comparison. Synthesis requests a maximum of five findings with up to three citations each. Relationships require different documents. Possible conflicts involving OCR are withheld. The verification service reopens owned text or checks the current chunk revision. This validates provenance only. Matching text can still be irrelevant or misinterpreted.
+
+Plans combine due cards, open exams, repeated errors and selected readings. The optional AI explanation receives the goal and activity labels. It cannot change the calendar. All tools read or draft. Saving and deleting use separate authenticated routes. A confirmed save retains a snapshot. The execution record itself is written automatically.
+
+One active execution per user depends on installed unique indexes. Each process allows three active and four waiting, a 1.5-second queue wait, 28-second execution budget and seven distinct invocations. At most one generation per run, with 1,500 output tokens for research or 450 for plan explanations. A hashed hourly counter limits starts to 20 even after deleting history. The counter is separate from IP limits. Generation failure degrades to excerpts or a draft. The client can stop locally and request cancellation. A status predicate protects publication across replicas. In-flight provider work on another process may continue until its deadline. A subsequent request marks abandoned runs older than 35 seconds failed. There is no autonomous retry after process loss.
+
+See [release review](RELEASE.md) for the deployment boundary and retention periods.

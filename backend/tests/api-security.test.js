@@ -1,3 +1,4 @@
+import Run from "../models/Research.js";
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
@@ -12,8 +13,12 @@ process.env.GROQ_API_KEY = "test-groq-key-mocked";
 process.env.FRONTEND_URL = "https://allowed-app.example.com/";
 
 import { createApp } from "../server.js";
+import { Revocation } from "../services/session.js";
 import User from "../models/User.js";
 import Upload from "../models/Upload.js";
+import { Conversation, Message } from "../models/Conversation.js";
+import {studyModels} from "../models/Study.js";
+import Chunk from "../models/Chunk.js";
 import Chat from "../models/Chat.js";
 import QuizResult from "../models/QuizResult.js";
 import groqClient from "../config/groq.js";
@@ -26,19 +31,19 @@ const OTHER_DOC_ID = new mongoose.Types.ObjectId();
 const ownerToken = jwt.sign(
   { id: OWNER_ID.toString(), role: "student" },
   process.env.JWT_SECRET,
-  { algorithm: "HS256", expiresIn: "1h" }
+  { algorithm: "HS256", expiresIn: "1h" },
 );
 const expiredToken = jwt.sign(
   { id: OWNER_ID.toString(), role: "student" },
   process.env.JWT_SECRET,
-  { algorithm: "HS256", expiresIn: -10 }
+  { algorithm: "HS256", expiresIn: -10 },
 );
 
 let server;
 let baseUrl;
 let mockUploads;
 let mockUsers;
-let mockChatFindOneAndUpdate;
+
 let mockAICreate;
 
 const req = async (method, urlPath, { body, token, headers = {} } = {}) => {
@@ -131,6 +136,7 @@ beforeEach(() => {
   ];
 
   // Mock Mongoose methods safely (no real DB needed)
+  Revocation.exists = async () => false;
   User.findById = (id) => ({
     select: async () => mockUsers.get(String(id)) || null,
   });
@@ -151,13 +157,13 @@ beforeEach(() => {
       mockUploads.find(
         (u) =>
           String(u._id) === String(query._id) &&
-          String(u.user) === String(query.user)
+          String(u.user) === String(query.user),
       ) || null
     );
   };
   Upload.find = (query) => {
     const filtered = mockUploads.filter(
-      (u) => String(u.user) === String(query.user)
+      (u) => String(u.user) === String(query.user),
     );
     const chain = {
       select() {
@@ -184,14 +190,20 @@ beforeEach(() => {
         !(
           String(u._id) === String(query._id) &&
           String(u.user) === String(query.user)
-        )
+        ),
     );
     return { deletedCount: 1 };
   };
 
-  Chat.findOne = async () => null;
-  mockChatFindOneAndUpdate = async () => ({ messages: [] });
-  Chat.findOneAndUpdate = (...args) => mockChatFindOneAndUpdate(...args);
+  mongoose.connection.transaction = async (fn) => fn({});
+  Upload.updateOne = async () => ({ matchedCount: 1 });
+  Conversation.findOne = async () => ({ count: 0, save: async () => {} });
+  Conversation.deleteOne = async () => ({});
+  Conversation.distinct=()=>({session:async()=>[]});Conversation.deleteMany=async()=>({});
+  Message.deleteMany = async () => ({});
+  for(const model of studyModels)model.deleteMany=async()=>({});
+  Run.deleteMany=async()=>({});
+  Chunk.deleteMany=async()=>({});
   Chat.deleteMany = async () => ({ deletedCount: 0 });
 
   QuizResult.create = async (data) => ({
@@ -231,7 +243,7 @@ describe("Security headers, health, static route removal & CORS", () => {
     assert.equal(allowed.status, 200);
     assert.equal(
       allowed.headers.get("access-control-allow-origin"),
-      "https://allowed-app.example.com"
+      "https://allowed-app.example.com",
     );
   });
 });
@@ -285,10 +297,14 @@ describe("Authentication & input validation", () => {
   });
 
   it("rejects expired and invalid JWT tokens", async () => {
-    const expiredRes = await req("GET", "/api/history", { token: expiredToken });
+    const expiredRes = await req("GET", "/api/history", {
+      token: expiredToken,
+    });
     assert.equal(expiredRes.status, 401);
 
-    const invalidRes = await req("GET", "/api/history", { token: "bad.jwt.tok" });
+    const invalidRes = await req("GET", "/api/history", {
+      token: "bad.jwt.tok",
+    });
     assert.equal(invalidRes.status, 401);
   });
 });
@@ -311,7 +327,9 @@ describe("Authentication enforcement on ALL protected endpoints", () => {
 
   for (const [method, urlPath] of cases) {
     it(`returns 401 without token: ${method} ${urlPath}`, async () => {
-      const res = await req(method, urlPath, { body: method === "GET" ? undefined : {} });
+      const res = await req(method, urlPath, {
+        body: method === "GET" ? undefined : {},
+      });
       assert.equal(res.status, 401);
     });
   }
@@ -408,6 +426,8 @@ describe("AI endpoints validation & reliability", () => {
     assert.equal(ok.status, 200);
     assert.equal(ok.body.difficulty, "hard");
     assert.equal(ok.body.quiz.length, 1);
+    assert.ok(ok.body.attemptId);
+    assert.equal(ok.body.quiz[0].answer, undefined);
 
     mockAICreate = async () => ({
       choices: [{ message: { content: "Sorry I cannot output JSON." } }],
@@ -444,11 +464,17 @@ describe("AI endpoints validation & reliability", () => {
     assert.ok(sum.body.summary.length > 0);
 
     let atomicCalled = false;
-    mockChatFindOneAndUpdate = async (filter, update, opts) => {
+    Message.insertMany = async (pair, opts) => {
+      assert.ok(opts.session);
+      assert.deepEqual(
+        pair.map((m) => m.sender),
+        ["user", "ai"],
+      );
+      assert.deepEqual(
+        pair.map((m) => m.position),
+        [0, 1],
+      );
       atomicCalled = true;
-      assert.equal(opts.upsert, true);
-      assert.ok(update.$push.messages.$each.length === 2);
-      return {};
     };
 
     const chat = await req("POST", `/api/chat/${DOC_ID}`, {
@@ -473,4 +499,107 @@ describe("AI endpoints validation & reliability", () => {
     assert.equal(good.status, 201);
     assert.equal(good.body.percentage, 80);
   });
+});
+
+it("distinguishes missing users and storage outages", async () => {
+  mockUsers.clear();
+  assert.equal(
+    (await req("GET", "/api/history", { token: ownerToken })).status,
+    401,
+  );
+  User.findById = () => {
+    throw new Error("private database detail");
+  };
+  const response = await req("GET", "/api/history", { token: ownerToken });
+  assert.equal(response.status, 503);
+  assert.doesNotMatch(response.body.message, /private/);
+});
+it("limits uploads independently of previews and translations independently of summaries", async () => {
+  process.env.LIMIT_UPLOAD = "1";
+  process.env.LIMIT_TRANSLATE = "1";
+  const isolated = http.createServer(createApp());
+  const original = baseUrl;
+  await new Promise((resolve) => isolated.listen(0, "127.0.0.1", resolve));
+  baseUrl = "http://127.0.0.1:" + isolated.address().port;
+  try {
+    for (const path of ["/api/upload/pdf", "/api/ai/translate"]) {
+      assert.equal((await req("POST", path)).status, 401);
+      const denied = await req("POST", path);
+      assert.equal(denied.status, 429);
+      assert.ok(denied.headers.get("retry-after"));
+    }
+    assert.equal((await req("GET", "/api/upload/file/" + DOC_ID)).status, 401);
+    assert.equal((await req("POST", "/api/ai/summary/" + DOC_ID)).status, 401);
+  } finally {
+    baseUrl = original;
+    delete process.env.LIMIT_UPLOAD;
+    delete process.env.LIMIT_TRANSLATE;
+    isolated.close();
+  }
+});
+it("does not cache a failed chunk as complete", async () => {
+  mockUploads[0].extractedText = "a".repeat(6100);
+  mockUploads[0].processing = { state: "complete" };
+  let calls = 0;
+  mockAICreate = async () => ({
+    choices: [{ message: { content: ++calls === 1 ? "" : "summary" } }],
+  });
+  const generate = () =>
+    req("POST", "/api/ai/summary/" + DOC_ID, { token: ownerToken });
+  assert.equal((await generate()).body.summaryStatus, "partial");
+  assert.equal((await generate()).body.summaryStatus, "complete");
+});
+
+it("rejects invalid pagination, injected query operators and unsafe chat bodies", async () => {
+  for (const query of [
+    "limit=101",
+    "limit=-1",
+    "page=1x",
+    "page=0",
+    "page=1&page=2",
+    "user[$ne]=x",
+  ]) {
+    assert.equal(
+      (await req("GET", "/api/documents?" + query, { token: ownerToken }))
+        .status,
+      400,
+    );
+  }
+  for (const body of [
+    {},
+    { question: { $ne: null } },
+    { question: "a".repeat(2001) },
+    { question: "ok", user: "other" },
+  ]) {
+    assert.equal(
+      (await req("POST", "/api/chat/" + DOC_ID, { token: ownerToken, body }))
+        .status,
+      400,
+    );
+  }
+});
+it("accepts UUID tracing and replaces unsafe identifiers without logging private data", async () => {
+  const id = "12345678-1234-4321-9234-123456789012";
+  const headers = { "X-Request-ID": id };
+  assert.equal(
+    (await req("GET", "/api/health", { headers })).headers.get("x-request-id"),
+    id,
+  );
+  const logs = [];
+  const original = console.info;
+  try {
+    console.info = (line) => logs.push(JSON.parse(line));
+    process.env.NODE_ENV = "production";
+    const response = await req("POST", "/api/auth/login?private=secret", {
+      headers: { "X-Request-ID": "private" },
+      body: { password: "secret", email: "invalid" },
+    });
+    assert.notEqual(response.headers.get("x-request-id"), "private");
+    assert.equal(logs.at(-1).requestId, response.headers.get("x-request-id"));
+    assert.equal(logs.at(-1).status, 400);
+    assert.doesNotMatch(JSON.stringify(logs), /secret|private|password/);
+  } finally {
+    console.info = original;
+    process.env.NODE_ENV = "test";
+  }
 });
