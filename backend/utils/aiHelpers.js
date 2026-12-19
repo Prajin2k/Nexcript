@@ -231,7 +231,7 @@ export const sanitizePromptText = (text, maxLength = 18000) => {
 
 export const ALLOWED_LANGUAGES = new Set([
   "English",
-  "Tamil",
+  "Tamil","Tanglish",
   "Hindi",
   "French",
   "Spanish",

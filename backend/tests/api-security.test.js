@@ -16,6 +16,7 @@ import { Revocation } from "../services/session.js";
 import User from "../models/User.js";
 import Upload from "../models/Upload.js";
 import { Conversation, Message } from "../models/Conversation.js";
+import {studyModels} from "../models/Study.js";
 import Chunk from "../models/Chunk.js";
 import Chat from "../models/Chat.js";
 import QuizResult from "../models/QuizResult.js";
@@ -199,6 +200,7 @@ beforeEach(() => {
   Conversation.deleteOne = async () => ({});
   Conversation.distinct=()=>({session:async()=>[]});Conversation.deleteMany=async()=>({});
   Message.deleteMany = async () => ({});
+  for(const model of studyModels)model.deleteMany=async()=>({});
   Chunk.deleteMany=async()=>({});
   Chat.deleteMany = async () => ({ deletedCount: 0 });
 

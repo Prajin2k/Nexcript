@@ -122,7 +122,8 @@ export default function Library() {
             : list.isPending
               ? "Loading library…"
               : list.data.total
-                ? list.data.total + " documents"
+                ? list.data.total +
+                  (list.data.total === 1 ? " document" : " documents")
                 : "No matching documents.")}
       </p>
       <div className={grid ? "shelf" : ""}>
@@ -148,7 +149,30 @@ export default function Library() {
               <option value="">Unfiled</option>
               {options}
             </select>
-            <Link to={"/file/" + d._id}>Details</Link>
+            <details>
+              <summary>Actions</summary>
+              <Link to={"/file/" + d._id}>Details</Link> ·{" "}
+              <Link to={"/learn/" + d._id}>Study</Link>
+              <button
+                onClick={async () => {
+                  if (
+                    confirm(
+                      "Delete " +
+                        d.title +
+                        " and its conversations, notes and learning records permanently?",
+                    )
+                  )
+                    try {
+                      await update("delete", "/documents/" + d._id);
+                      change("page", 1);
+                    } catch {
+                      warn("Could not delete the file.");
+                    }
+                }}
+              >
+                Delete
+              </button>
+            </details>
           </article>
         ))}
       </div>

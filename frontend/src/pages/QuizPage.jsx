@@ -1,3 +1,4 @@
+import {cache} from "../services/queries";
 import { useState }
 from "react";
 
@@ -49,6 +50,7 @@ setQuizStarted] =
   const [answers,setAnswers] = useState([]);
   const [sources,setSources]=useState([]);
   const [review,setReview] = useState([]);
+  const [reasons,setReasons]=useState([]);
 
   // FETCH QUIZ
 
@@ -102,6 +104,7 @@ setQuizStarted] =
       setResultSaved(true);
       const {data} = await API.post("/quiz-results/save",{fileId:id,attemptId,answers});
       setScore(data.score);
+      setReasons(data.explanations||[]);cache.invalidateQueries({queryKey:["/learning/dashboard"]});
       setSources(data.sources||[]);
       setReview(data.correctAnswers || []);
       setShowResult(true);
@@ -291,7 +294,7 @@ setQuizStarted] =
     )}
 
     {showResult && review.length > 0 && <details className="mb-3"><summary>Review answers</summary>
-      {review.map((answer,i)=><p key={i}>{quiz[i].question} — Your answer: {answers[i].option}. Correct answer: {answer} {sources[i]?.page&&` · Page ${sources[i].page}`}</p>)}
+      {review.map((answer,i)=><p key={i}>{quiz[i].question} — Your answer: {answers[i].option}. Correct answer: {answer} {sources[i]?.page&&` · Page ${sources[i].page}`} {reasons[i]&&<span> AI explanation — {reasons[i]}</span>} {sources[i]?.excerpt&&<q>{sources[i].excerpt}</q>}</p>)}
     </details>}
     {showResult && (
 

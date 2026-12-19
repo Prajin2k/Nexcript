@@ -19,10 +19,19 @@ const quizResultSchema = new mongoose.Schema(
     state: { type: String, enum: ["pending", "graded", "unverified"] },
     submittedAt: Date,
     incorrect: Number,
+    unanswered: Number,
+    mode: String,
+    difficulty: String,
+    deadline: Date,
+    topicVersion: Number,
+    revision: { type: Number, default: 0 },
+    draft: { type: [String], select: false, default: undefined },
     questions: {
       type: [
         {
           source: { page: Number, method: String, excerpt: String },
+          topic: String,
+          explanation: String,
           question: String,
           options: [String],
           answer: String,
@@ -68,6 +77,7 @@ const quizResultSchema = new mongoose.Schema(
 quizResultSchema.index({ user: 1, file: 1, createdAt: -1 });
 
 quizResultSchema.index({ user: 1, createdAt: -1, _id: -1 });
+quizResultSchema.index({ user: 1, state: 1, submittedAt: -1 });
 const QuizResult = mongoose.model("QuizResult", quizResultSchema);
 
 export default QuizResult;

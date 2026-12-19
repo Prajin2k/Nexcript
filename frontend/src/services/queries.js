@@ -19,7 +19,18 @@ export function useRead(path, options = {}) {
 }
 export async function update(method, path, data) {
   const result = await API.request({ url: path, method, data });
-  await cache.invalidateQueries();
+  if (path.startsWith("/documents/")) await cache.invalidateQueries();
+  else if (path.startsWith("/learning/exams/")) {
+    cache.setQueryData([path], result.data);
+    if (result.data.state === "graded")
+      await cache.invalidateQueries({ queryKey: ["/learning/dashboard"] });
+  } else
+    await cache.invalidateQueries({
+      predicate: (q) =>
+        String(q.queryKey[0]).startsWith(
+          path.startsWith("/learning/") ? "/learning/" : "/workspace/",
+        ),
+    });
   return result.data;
 }
 window.addEventListener("session-ended", () => cache.clear());

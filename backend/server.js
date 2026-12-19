@@ -1,3 +1,4 @@
+import learning from "./routes/learning.js";
 import workspace from "./routes/workspace.js";
 import { setting } from "./utils/concurrency.js";
 import {closeQueue} from "./config/queue.js";
@@ -160,6 +161,8 @@ export const createApp = () => {
     chatRoutes,
   );
   app.post("/api/documents/:id/reindex",policy("REINDEX",10));
+  app.post(["/api/learning/notes","/api/learning/exams"],aiLimiter);
+  app.use("/api/learning",readLimiter,learning);
   app.use("/api/workspace", readLimiter, workspace);
   app.use("/api/documents", readLimiter, documentRoutes);
   app.use("/api/history", readLimiter, historyRoutes);

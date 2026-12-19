@@ -1,13 +1,28 @@
+import { topicOf } from "./learning.js";
 import QuizResult from "../models/QuizResult.js";
 
-export async function startAttempt(user, file, questions) {
-  const attempt = await QuizResult.create({
+export async function startAttempt(
+  user,
+  file,
+  questions,
+  settings = {},
+  session,
+) {
+  const data = {
     user,
     file,
-    questions,
+    ...settings,
+    topicVersion: 1,
+    questions: questions.map((q) => ({
+      ...q,
+      topic: q.topic || topicOf(q.source),
+    })),
     total: questions.length,
     state: "pending",
-  });
+  };
+  const attempt = session
+    ? await new QuizResult(data).save({ session })
+    : await QuizResult.create(data);
   return {
     attemptId: attempt._id,
     quiz: questions.map(({ question, options }, id) => ({
@@ -37,6 +52,7 @@ export function grade(questions, answers) {
 export async function submitAttempt(user, file, _id, answers) {
   const key = { _id, user, file };
   const attempt = await QuizResult.findOne(key).select("+questions");
+  if (attempt?.mode) return false;
   if (!attempt?.questions?.length) return null;
   const result = grade(attempt.questions, answers);
   if (!result) return false;
@@ -60,6 +76,7 @@ export async function submitAttempt(user, file, _id, answers) {
     percentage: record.percentage,
     incorrect: record.incorrect,
     submittedAt: record.submittedAt,
+    explanations: attempt.questions.map((q) => q.explanation),
     sources: attempt.questions.map((q) => q.source),
     correctAnswers: attempt.questions.map((q) => q.answer),
   };

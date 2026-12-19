@@ -38,10 +38,16 @@ function Desk({ id }) {
   const [width, resize] = useState(
       () => Number(localStorage.getItem("nxSplit")) || 52,
     ),
-    [collapsed, hide] = useState(() => localStorage.getItem("nxFold") === "1"),
-    [page, turn] = useState(1),
+    [collapsed, hide] = useState(
+      () => !params.has("page") && localStorage.getItem("nxFold") === "1",
+    ),
+    [page, turn] = useState(() =>
+      Math.max(1, Math.min(150, parseInt(params.get("page"), 10) || 1)),
+    ),
     [source, cite] = useState(),
-    [mobile, show] = useState(false),
+    [mobile, show] = useState(
+      () => params.has("page") && window.innerWidth <= 950,
+    ),
     [error, warn] = useState(""),
     [current, start] = useState(false),
     [visited, visit] = useState([]);
@@ -96,7 +102,7 @@ function Desk({ id }) {
     if (s.page) {
       turn(s.page);
       hide(false);
-      show(true);
+      show(window.innerWidth <= 950);
       ref.current?.focus();
     }
   }
@@ -123,6 +129,7 @@ function Desk({ id }) {
           <BrandLogo size="sm" />
         </Link>
         <h1>{d.title}</h1>
+        <Link to={"/learn/" + id}>Study</Link>
         <Link to={"/file/" + id}>Details</Link>
         <button
           className="wide"
@@ -139,9 +146,8 @@ function Desk({ id }) {
         {processing?.visited != null && processing.totalPages
           ? " · " + processing.visited + "/" + processing.totalPages + " pages"
           : ""}
-         ·  Index ·{" "}
-        {index?.state || (d.canIndex ? "Not indexed" : "Unavailable")}{" "}
-        {index?.total ? index.done + "/" + index.total : ""}{" "}
+        · Index · {index?.state || (d.canIndex ? "Not indexed" : "Unavailable")}{" "}
+        {index?.total ? (index.done ?? 0) + "/" + index.total : ""}{" "}
         {busy(d) && <progress aria-label="Processing" />}{" "}
         {processing?.warnings?.join(" ")} {error}
       </div>
@@ -221,6 +227,10 @@ function Desk({ id }) {
                     onChange={(e) => switchTo("session", e.target.value)}
                   >
                     <option value="">Original conversation</option>
+                    {thread &&
+                      !sessions.data?.items.some((t) => t._id === thread) && (
+                        <option value={thread}>Selected conversation</option>
+                      )}
                     {sessions.data?.items.map((t) => (
                       <option key={t._id} value={t._id}>
                         {t.name} · {new Date(t.updatedAt).toLocaleDateString()}
@@ -287,7 +297,9 @@ function Chat({ id, thread, open, start, current, value, change }) {
     [error, warn] = useState(""),
     [last, remember] = useState(),
     [stream, live] = useState(true),
-    [language, lang] = useState("English");
+    [override, lang] = useState("");
+  const preference = useRead("/learning/preferences");
+  const language = override || preference.data?.language || "English";
   const controller = useRef(),
     log = useRef();
   const history = useQuery({
@@ -317,6 +329,12 @@ function Chat({ id, thread, open, start, current, value, change }) {
   }, [partial, history.data]);
   async function send(question, retry) {
     if (!question.trim() || controller.current) return;
+    if (
+      value.trim() &&
+      value !== question &&
+      !confirm("Replace your unsent draft?")
+    )
+      return;
     const c = new AbortController();
     controller.current = c;
     const body = retry
@@ -376,7 +394,11 @@ function Chat({ id, thread, open, start, current, value, change }) {
       older(0);
       display("");
       warn(done.warning || "");
-      await cache.invalidateQueries();
+      await cache.invalidateQueries({
+        predicate: (q) =>
+          q.queryKey[0] === path ||
+          String(q.queryKey[0]).startsWith("/workspace/threads/"),
+      });
     } catch {
       if (controller.current === c) {
         warn(
@@ -434,7 +456,7 @@ function Chat({ id, thread, open, start, current, value, change }) {
                   aria-label="Copy answer"
                   onClick={() =>
                     navigator.clipboard
-                      .writeText(m.text)
+                      ?.writeText(m.text)
                       .catch(() => warn("Copy unavailable"))
                   }
                 >
@@ -506,11 +528,23 @@ function Chat({ id, thread, open, start, current, value, change }) {
           </label>
           <span className="grow" />
           {current ? (
-            <button type="button" onClick={() => controller.current?.abort()}>
+            <button
+              key="stop"
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                controller.current?.abort();
+              }}
+            >
               Stop
             </button>
           ) : (
-            <button className="primary" disabled={!value.trim()}>
+            <button
+              key="send"
+              type="submit"
+              className="primary"
+              disabled={!value.trim()}
+            >
               <FiArrowUp /> Send
             </button>
           )}

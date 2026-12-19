@@ -287,3 +287,106 @@
     font-size: 0.92rem !important;
   }
 }
+.learn {
+  padding: clamp(14px, 3vw, 36px);
+  border-radius: 14px;
+}
+.learn h2 {
+  margin: 22px 0 10px;
+  font-size: 1.1rem !important;
+}
+.learn .stats,
+.learn .columns,
+.learn .settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 18px;
+  margin: 18px 0;
+}
+.learn .stats strong,
+.learn fieldset label {
+  display: block;
+  font-size: 1.3rem;
+  padding: 6px 0;
+}
+.learn .columns {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 32px;
+}
+.learn .settings {
+  align-items: end;
+}
+.learn .settings :is(input, select) {
+  width: 100%;
+  display: block;
+  margin-top: 6px;
+}
+.learn fieldset {
+  padding: 16px 0;
+  border-top: 1px solid var(--edge);
+}
+.learn legend,
+.learn fieldset label {
+  font-size: 1rem;
+}
+.learn progress {
+  display: block;
+  width: 100%;
+  accent-color: #26b89a;
+  margin: 8px 0;
+}
+.learn small,
+.learn blockquote {
+  color: var(--nx-muted);
+}
+.learn .next,
+.learn blockquote {
+  border-left: 3px solid var(--ink);
+  background: var(--nx-card-glass);
+  padding: 16px;
+  margin: 18px 0;
+}
+.learn .review {
+  text-align: center;
+  margin: 20px auto;
+  max-width: 650px;
+  padding: 28px 0;
+}
+.learn .review button,
+.learn nav a {
+  margin: 4px;
+}
+.learn nav a[aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+.learn details {
+  padding: 12px 0;
+}
+.desk details summary {
+  cursor: pointer;
+}
+.desk .shelf article a.grow {
+  flex: auto;
+}
+.desk .tools details[open] {
+  flex-basis: 100%;
+}
+.desk .tools details button {
+  margin-left: 12px;
+}
+.work [hidden] {
+  display: none !important;
+}
+@media (max-width: 520px) {
+  .learn .stats {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .learn .stats strong {
+    font-size: 1.05rem;
+  }
+  .learn .next .grow {
+    flex-basis: 80%;
+  }
+}

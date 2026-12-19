@@ -1,3 +1,4 @@
+import {studyModels} from "../models/Study.js";
 import Chunk from "../models/Chunk.js";
 import mongoose from "mongoose";
 import QuizResult from "../models/QuizResult.js";
@@ -153,6 +154,7 @@ export async function deleteRecords(upload) {
   await mongoose.connection.transaction(async (session) => {
     const removed = await Upload.deleteOne({ _id, user }, { session });
     if (!removed.deletedCount) throw new Error("Document no longer available");
+    for(const model of studyModels)await model.deleteMany({file:_id,user},{session});
     await Chunk.deleteMany({ file: _id, user }, { session });
     const ids = await Conversation.distinct("_id", { file: _id, user }).session(
       session,

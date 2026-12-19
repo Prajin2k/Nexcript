@@ -4,6 +4,9 @@ import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { createApp } from "../server.js";
 import client from "../config/groq.js";
+import { migrateStudy } from "../scripts/migrate-study-v1.js";
+import { Review, Note } from "../models/Study.js";
+import Quiz from "../models/QuizResult.js";
 import Chat from "../models/Chat.js";
 import { Message, Conversation } from "../models/Conversation.js";
 import { migrate } from "../scripts/migrate-v2.js";
@@ -138,9 +141,13 @@ test("isolated replica set, real auth, GridFS, migration, scoring, concurrency a
       },
     ],
   });
+  assert.equal((await migrateStudy()).legacy, 1);
+  await migrateStudy(true);
+  await migrateStudy(true);
   const folder = await request("workspace/folders", "POST", {
     name: "Research",
   });
+  await request("workspace/folders", "POST", { name: "RESEARCH" }, 409);
   await request("workspace/move/" + id, "PATCH", { folder: folder._id });
   assert.equal(
     (await request("workspace/library?q=Safe&folder=" + folder._id)).total,
@@ -186,6 +193,58 @@ test("isolated replica set, real auth, GridFS, migration, scoring, concurrency a
     "error",
   );
   assert.equal((await request(chat + "/" + thread._id)).length, 2);
+  let cancelSeen;
+  const cancelled = new Promise((resolve) => {
+    cancelSeen = resolve;
+  });
+  client.chat.completions.create = async function* (_options, { signal }) {
+    yield { choices: [{ delta: { content: "Partial" } }] };
+    await new Promise((resolve) => {
+      if (signal.aborted) return resolve();
+      signal.addEventListener("abort", resolve, { once: true });
+    });
+    cancelSeen();
+  };
+  const ctrl = new AbortController();
+  const startStream = performance.now();
+  const streaming = await fetch(
+    "http://127.0.0.1:" + server.address().port + "/api/" + chat,
+    {
+      method: "POST",
+      signal: ctrl.signal,
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        question: "Cancel this",
+        stream: true,
+        thread: thread._id,
+        requestId: randomUUID(),
+      }),
+    },
+  );
+  const reader = streaming.body
+    .pipeThrough(new TextDecoderStream())
+    .getReader();
+  let part = "";
+  while (!part.includes("Partial")) {
+    const next = await reader.read();
+    assert.ok(!next.done);
+    part += next.value;
+  }
+  console.log(
+    "First streamed mock content ms",
+    Math.round(performance.now() - startStream),
+  );
+  ctrl.abort();
+  await Promise.race([
+    cancelled,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(Error("Cancellation timeout")), 3500).unref(),
+    ),
+  ]);
+  assert.equal((await request(chat + "/" + thread._id)).length, 2);
   await request("workspace/threads/" + id + "/" + thread._id, "DELETE");
   client.chat.completions.create = previous;
   const { quiz, attemptId } = await request("quiz/" + id);
@@ -208,7 +267,144 @@ test("isolated replica set, real auth, GridFS, migration, scoring, concurrency a
   await request("upload/save-notes", "POST", { fileId: id, aiNotes: "Notes" });
   assert.equal((await request(doc + "/content")).aiNotes, "Notes");
   assert.equal((await request("documents?limit=1&page=2")).length, 0);
+  const preferences = { language: "Tanglish", goal: 4, zone: "Asia/Kolkata" };
+  await request(
+    "learning/preferences",
+    "PUT",
+    { ...preferences, zone: "Invalid/Zone" },
+    400,
+  );
+  await request("learning/preferences", "PUT", preferences);
+  const source = {
+    file: id,
+    from: 1,
+    to: 1,
+    language: "Tanglish",
+    topic: "Nexcript",
+  };
+  const exam = {
+    ...source,
+    mode: "Assessment",
+    minutes: 1,
+    count: 1,
+    difficulty: "moderate",
+  };
+  const mock = (items) => {
+    client.chat.completions.create = async () => ({
+      choices: [{ message: { content: JSON.stringify(items) } }],
+    });
+  };
+  const quote = "Nexcript verifies";
+  mock([
+    {
+      source: 1,
+      quote,
+      question: "Which tool?",
+      answer: "Nexcript",
+      options: ["Nexcript", "Other"],
+      explanation: "Named in the passage.",
+    },
+  ]);
+  const trial = await request("learning/exams", "POST", exam);
+  assert.equal(trial.quiz[0].answer, undefined);
+  const path = "learning/exams/" + trial.attemptId;
+  assert.equal((await request(path)).questions[0].explanation, undefined);
+  await save(
+    {
+      ...body,
+      attemptId: trial.attemptId,
+      answers: [{ id: 0, option: "Nexcript" }],
+    },
+    400,
+  );
+  const pick = { revision: 0, finish: false, choices: ["Nexcript"] };
+  await request(path, "PATCH", { ...pick, score: 1 }, 400);
+  await request(path, "PATCH", pick);
+  await request(path, "PATCH", pick, 409);
+  assert.equal((await request(path)).questions[0].choice, "Nexcript");
+  const finish = { ...pick, revision: 1, finish: true };
+  assert.equal((await request(path, "PATCH", finish)).score, 1);
+  assert.equal(
+    (await request(path, "PATCH", finish)).questions[0].source.excerpt,
+    quote,
+  );
+  const practice = await request("learning/exams", "POST", {
+    ...exam,
+    mode: "Practice",
+  });
+  const practicePath = "learning/exams/" + practice.attemptId;
+  assert.equal(
+    (await request(practicePath, "PATCH", pick)).questions[0].answer,
+    "Nexcript",
+  );
+  await request(practicePath, "PATCH", { ...finish, choices: ["Other"] }, 409);
+  const expired = await request("learning/exams", "POST", exam);
+  await Quiz.updateOne({ _id: expired.attemptId }, { deadline: new Date(0) });
+  const timeout = await request(
+    "learning/exams/" + expired.attemptId,
+    "PATCH",
+    { ...pick, finish: true },
+  );
+  assert.equal(timeout.unanswered, 1);
+  assert.equal(timeout.score, 0);
+  mock([{ source: 1, quote, text: "Nexcript verification." }]);
+  const note = await request("learning/notes", "POST", {
+    ...source,
+    title: "Unit 1",
+  });
+  assert.equal(
+    (await request("learning/notes", "POST", { ...source, title: "Unit 1" }))
+      ._id,
+    note._id,
+  );
+  mock([{ source: 1, quote, question: "Tool?", answer: "Nexcript" }]);
+  await request("flashcards/" + id);
+  const card = (await request("learning/cards/" + id))[0]._id;
+  const review = {
+    file: id,
+    card,
+    key: randomUUID(),
+    version: 0,
+    outcome: "Good",
+  };
+  const result = await request("learning/reviews", "POST", review);
+  assert.equal(result.interval, 3);
+  assert.equal(
+    (await request("learning/reviews", "POST", review))._id,
+    result._id,
+  );
+  await request(
+    "learning/reviews",
+    "POST",
+    { ...review, key: randomUUID() },
+    409,
+  );
+  for (const url of ["workspace/library", "learning/dashboard"]) {
+    const start = performance.now();
+    const data = await request(url);
+    console.log(
+      url,
+      Math.round(performance.now() - start),
+      "ms",
+      Buffer.byteLength(JSON.stringify(data)),
+      "bytes",
+    );
+    if (url === "learning/dashboard") {
+      assert.equal(data.streak.current, 1);
+      assert.equal(data.total, 3);
+      assert.equal(data.language, "Tanglish");
+      assert.equal(data.topics[0].status, "Insufficient data");
+    }
+  }
+  token = foreign;
+  await request(path, "GET", undefined, 404);
+  await request("learning/cards/" + id, "GET", undefined, 404);
+  await request("learning/notes/" + note._id, "DELETE", undefined, 404);
+  assert.equal((await request("learning/dashboard")).total, 0);
+  token = original;
   await request(doc, "DELETE");
+  assert.equal(await Note.countDocuments(), 0);
+  assert.equal(await Review.countDocuments(), 0);
   assert.equal(await Message.countDocuments(), 0);
   assert.equal(await Chat.countDocuments(), 0);
   assert.equal(await Conversation.countDocuments(), 0);

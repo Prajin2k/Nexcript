@@ -1,7 +1,7 @@
 {
   "headers": [
     {
-      "source": "/(login|register|dashboard|upload|files|select-file/.*|summary/.*|quiz/.*|flashcards/.*|chat/.*|preview/.*|file/.*)",
+      "source": "/(login|register|dashboard|workspace/.*|library|learn|learn/.*|upload|files|select-file/.*|summary/.*|quiz/.*|flashcards/.*|chat/.*|preview/.*|file/.*)",
       "headers": [
         {
           "key": "X-Robots-Tag",

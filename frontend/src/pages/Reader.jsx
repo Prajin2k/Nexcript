@@ -64,7 +64,11 @@ export default function Reader({ id, page, turn }) {
           scale: Math.min(
             3,
             ((width - 24) * zoom) / p.getViewport({ scale: 1 }).width,
-            Math.sqrt(4000000 / (p.view[2] * p.view[3])),
+            Math.sqrt(
+              4000000 /
+                (p.getViewport({ scale: 1 }).width *
+                  p.getViewport({ scale: 1 }).height),
+            ),
           ),
         });
         const canvas = document.createElement("canvas"),
@@ -144,10 +148,14 @@ export default function Reader({ id, page, turn }) {
                 max={doc.numPages}
                 key={page}
                 defaultValue={page}
-                onChange={(e) => {
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                }}
+                onBlur={(e) => {
                   const n = +e.target.value;
                   if (Number.isInteger(n) && n > 0 && n <= doc.numPages)
                     turn(n);
+                  else e.target.value = page;
                 }}
               />{" "}
               / {doc.numPages}
