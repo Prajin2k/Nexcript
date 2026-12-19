@@ -5,7 +5,12 @@ export const enabled = () => process.env.DOCUMENT_WORKER === "1";
 export const capacity = () => setting("JOB_CAPACITY", 50, 500);
 export const queueName = "nexcript-documents";
 export function connection(worker = false) {
-  const url = new URL(process.env.REDIS_URL);
+  let url;
+  try {
+    url = new URL(process.env.REDIS_URL);
+  } catch {
+    throw Error("Invalid Redis configuration");
+  }
   if (
     !["redis:", "rediss:"].includes(url.protocol) ||
     (!["localhost", "127.0.0.1"].includes(url.hostname) &&
@@ -23,6 +28,7 @@ export function connection(worker = false) {
       : {}),
     maxRetriesPerRequest: worker ? null : 1,
     connectTimeout: 3000,
+    ...(!worker ? { commandTimeout: 5000 } : {}),
   };
 }
 let queue;

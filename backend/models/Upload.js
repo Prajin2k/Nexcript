@@ -51,6 +51,37 @@ const uploadSchema = new mongoose.Schema(
       required: true,
     },
 
+    summaryParts: {
+      type: [{ _id: false, hash: String, text: String }],
+      default: undefined,
+      select: false,
+    },
+    summaryJob: {
+      state: String,
+      stage: String,
+      jobId: String,
+      reason: String,
+      done: Number,
+      total: Number,
+      startedAt: Date,
+      finishedAt: Date,
+      missing: { type: [Number], default: undefined },
+      pages: { type: [Number], default: undefined },
+    },
+    revision: String,
+    indexing: {
+      state: String,
+      jobId: String,
+      stage: String,
+      model: String,
+      version: String,
+      total: Number,
+      done: Number,
+      reused: Number,
+      reason: String,
+      startedAt: Date,
+      finishedAt: Date,
+    },
     digest: { type: String, select: false },
     thumbnail: { type: Buffer, select: false },
     pages: {
@@ -119,6 +150,7 @@ const uploadSchema = new mongoose.Schema(
 
     flashcards: [
       {
+        source: { page: Number, method: String, excerpt: String },
         question: { type: String, required: true },
         answer: { type: String, required: true },
       },

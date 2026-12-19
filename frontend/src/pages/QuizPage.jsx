@@ -47,6 +47,7 @@ setQuizStarted] =
 
   const [attemptId,setAttemptId] = useState("");
   const [answers,setAnswers] = useState([]);
+  const [sources,setSources]=useState([]);
   const [review,setReview] = useState([]);
 
   // FETCH QUIZ
@@ -101,6 +102,7 @@ setQuizStarted] =
       setResultSaved(true);
       const {data} = await API.post("/quiz-results/save",{fileId:id,attemptId,answers});
       setScore(data.score);
+      setSources(data.sources||[]);
       setReview(data.correctAnswers || []);
       setShowResult(true);
     } catch {
@@ -289,7 +291,7 @@ setQuizStarted] =
     )}
 
     {showResult && review.length > 0 && <details className="mb-3"><summary>Review answers</summary>
-      {review.map((answer,i)=><p key={i}>{quiz[i].question} — Your answer: {answers[i].option}. Correct answer: {answer}</p>)}
+      {review.map((answer,i)=><p key={i}>{quiz[i].question} — Your answer: {answers[i].option}. Correct answer: {answer} {sources[i]?.page&&` · Page ${sources[i].page}`}</p>)}
     </details>}
     {showResult && (
 

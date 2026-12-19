@@ -20,7 +20,14 @@ const quizResultSchema = new mongoose.Schema(
     submittedAt: Date,
     incorrect: Number,
     questions: {
-      type: [{ question: String, options: [String], answer: String }],
+      type: [
+        {
+          source: { page: Number, method: String, excerpt: String },
+          question: String,
+          options: [String],
+          answer: String,
+        },
+      ],
       select: false,
       default: undefined,
     },

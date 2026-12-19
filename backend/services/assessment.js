@@ -60,6 +60,7 @@ export async function submitAttempt(user, file, _id, answers) {
     percentage: record.percentage,
     incorrect: record.incorrect,
     submittedAt: record.submittedAt,
+    sources: attempt.questions.map((q) => q.source),
     correctAnswers: attempt.questions.map((q) => q.answer),
   };
 }

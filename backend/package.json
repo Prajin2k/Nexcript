@@ -14,7 +14,8 @@
     "db:check-duplicate-chats": "node scripts/checkDuplicateChats.js",
     "typecheck": "tsc --noEmit",
     "test:integration": "node --test integration/*.test.js",
-    "worker": "node worker.js"
+    "worker": "node worker.js",
+    "evaluate": "node evaluation/run.js"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",

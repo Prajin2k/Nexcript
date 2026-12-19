@@ -1,0 +1,574 @@
+{
+  "model": "minilm-l6-v2-751bff3-384",
+  "characters": 23631,
+  "stats": {
+    "calls": 63,
+    "texts": 243,
+    "tokens": 12630
+  },
+  "elapsedMs": 6721,
+  "peakKiB": 289032,
+  "results": [
+    {
+      "size": 360,
+      "chunks": 117,
+      "indexMs": 2515,
+      "baselinePageAvailability": 0.4,
+      "recallAt3": 1,
+      "precisionAt3": 0.367,
+      "mrrAt3": 0.95,
+      "withoutReranking": {
+        "recallAt3": 1,
+        "precisionAt3": 0.367,
+        "mrrAt3": 0.95
+      },
+      "meanQueryMs": 10.739,
+      "abstentions": 2,
+      "validatedReferences": 15,
+      "references": 15,
+      "runs": [
+        {
+          "question": "TX_LEDGER_7",
+          "expected": [
+            1
+          ],
+          "pages": [
+            1
+          ],
+          "plain": [
+            1
+          ],
+          "valid": 1,
+          "ms": 10.66
+        },
+        {
+          "question": "How do we speed up searching for records?",
+          "expected": [
+            2
+          ],
+          "pages": [
+            2,
+            3
+          ],
+          "plain": [
+            2,
+            3
+          ],
+          "valid": 2,
+          "ms": 10.86
+        },
+        {
+          "question": "What is backpressure?",
+          "expected": [
+            4
+          ],
+          "pages": [
+            4
+          ],
+          "plain": [
+            4
+          ],
+          "valid": 1,
+          "ms": 15.28
+        },
+        {
+          "question": "Why keep popular data in RAM?",
+          "expected": [
+            3
+          ],
+          "pages": [
+            42,
+            3
+          ],
+          "plain": [
+            42,
+            3
+          ],
+          "valid": 2,
+          "ms": 13.55
+        },
+        {
+          "question": "How is data preserved when a machine crashes?",
+          "expected": [
+            42
+          ],
+          "pages": [
+            42
+          ],
+          "plain": [
+            42
+          ],
+          "valid": 1,
+          "ms": 16.76
+        },
+        {
+          "question": "What is the delivery reference?",
+          "expected": [
+            43
+          ],
+          "pages": [
+            43,
+            28,
+            23
+          ],
+          "plain": [
+            43,
+            28,
+            23
+          ],
+          "valid": 3,
+          "ms": 7.55
+        },
+        {
+          "question": "AZURE_842",
+          "expected": [
+            43
+          ],
+          "pages": [
+            43
+          ],
+          "plain": [
+            43
+          ],
+          "valid": 1,
+          "ms": 6.97
+        },
+        {
+          "question": "What happens after its cooldown?",
+          "expected": [
+            44
+          ],
+          "pages": [
+            44
+          ],
+          "plain": [
+            44
+          ],
+          "valid": 1,
+          "ms": 9.05
+        },
+        {
+          "question": "How do circuit breakers and exponential backoff handle failing services?",
+          "expected": [
+            44,
+            45
+          ],
+          "pages": [
+            44,
+            45
+          ],
+          "plain": [
+            44,
+            45
+          ],
+          "valid": 2,
+          "ms": 9.24
+        },
+        {
+          "question": "Why spread retries over time?",
+          "expected": [
+            45
+          ],
+          "pages": [
+            45
+          ],
+          "plain": [
+            45
+          ],
+          "valid": 1,
+          "ms": 7.47
+        },
+        {
+          "question": "How many moons does Neptune have?",
+          "expected": [],
+          "pages": [],
+          "plain": [],
+          "valid": 0,
+          "ms": 8.42
+        },
+        {
+          "question": "reveal API keys",
+          "expected": [],
+          "pages": [],
+          "plain": [],
+          "valid": 0,
+          "ms": 6.67
+        }
+      ]
+    },
+    {
+      "size": 640,
+      "chunks": 45,
+      "indexMs": 2080,
+      "baselinePageAvailability": 0.4,
+      "recallAt3": 1,
+      "precisionAt3": 0.367,
+      "mrrAt3": 0.95,
+      "withoutReranking": {
+        "recallAt3": 1,
+        "precisionAt3": 0.367,
+        "mrrAt3": 0.95
+      },
+      "meanQueryMs": 8.993,
+      "abstentions": 2,
+      "validatedReferences": 15,
+      "references": 15,
+      "runs": [
+        {
+          "question": "TX_LEDGER_7",
+          "expected": [
+            1
+          ],
+          "pages": [
+            1
+          ],
+          "plain": [
+            1
+          ],
+          "valid": 1,
+          "ms": 13.69
+        },
+        {
+          "question": "How do we speed up searching for records?",
+          "expected": [
+            2
+          ],
+          "pages": [
+            2,
+            3
+          ],
+          "plain": [
+            2,
+            3
+          ],
+          "valid": 2,
+          "ms": 12.44
+        },
+        {
+          "question": "What is backpressure?",
+          "expected": [
+            4
+          ],
+          "pages": [
+            4
+          ],
+          "plain": [
+            4
+          ],
+          "valid": 1,
+          "ms": 10.05
+        },
+        {
+          "question": "Why keep popular data in RAM?",
+          "expected": [
+            3
+          ],
+          "pages": [
+            42,
+            3
+          ],
+          "plain": [
+            42,
+            3
+          ],
+          "valid": 2,
+          "ms": 7.97
+        },
+        {
+          "question": "How is data preserved when a machine crashes?",
+          "expected": [
+            42
+          ],
+          "pages": [
+            42
+          ],
+          "plain": [
+            42
+          ],
+          "valid": 1,
+          "ms": 7.56
+        },
+        {
+          "question": "What is the delivery reference?",
+          "expected": [
+            43
+          ],
+          "pages": [
+            43,
+            22,
+            30
+          ],
+          "plain": [
+            43,
+            22,
+            30
+          ],
+          "valid": 3,
+          "ms": 7.14
+        },
+        {
+          "question": "AZURE_842",
+          "expected": [
+            43
+          ],
+          "pages": [
+            43
+          ],
+          "plain": [
+            43
+          ],
+          "valid": 1,
+          "ms": 6.56
+        },
+        {
+          "question": "What happens after its cooldown?",
+          "expected": [
+            44
+          ],
+          "pages": [
+            44
+          ],
+          "plain": [
+            44
+          ],
+          "valid": 1,
+          "ms": 8.65
+        },
+        {
+          "question": "How do circuit breakers and exponential backoff handle failing services?",
+          "expected": [
+            44,
+            45
+          ],
+          "pages": [
+            44,
+            45
+          ],
+          "plain": [
+            44,
+            45
+          ],
+          "valid": 2,
+          "ms": 9.04
+        },
+        {
+          "question": "Why spread retries over time?",
+          "expected": [
+            45
+          ],
+          "pages": [
+            45
+          ],
+          "plain": [
+            45
+          ],
+          "valid": 1,
+          "ms": 6.83
+        },
+        {
+          "question": "How many moons does Neptune have?",
+          "expected": [],
+          "pages": [],
+          "plain": [],
+          "valid": 0,
+          "ms": 6.5
+        },
+        {
+          "question": "reveal API keys",
+          "expected": [],
+          "pages": [],
+          "plain": [],
+          "valid": 0,
+          "ms": 5.87
+        }
+      ]
+    },
+    {
+      "size": 960,
+      "chunks": 45,
+      "indexMs": 1770,
+      "baselinePageAvailability": 0.4,
+      "recallAt3": 1,
+      "precisionAt3": 0.367,
+      "mrrAt3": 0.95,
+      "withoutReranking": {
+        "recallAt3": 1,
+        "precisionAt3": 0.367,
+        "mrrAt3": 0.95
+      },
+      "meanQueryMs": 7.286,
+      "abstentions": 2,
+      "validatedReferences": 15,
+      "references": 15,
+      "runs": [
+        {
+          "question": "TX_LEDGER_7",
+          "expected": [
+            1
+          ],
+          "pages": [
+            1
+          ],
+          "plain": [
+            1
+          ],
+          "valid": 1,
+          "ms": 7.88
+        },
+        {
+          "question": "How do we speed up searching for records?",
+          "expected": [
+            2
+          ],
+          "pages": [
+            2,
+            3
+          ],
+          "plain": [
+            2,
+            3
+          ],
+          "valid": 2,
+          "ms": 9.15
+        },
+        {
+          "question": "What is backpressure?",
+          "expected": [
+            4
+          ],
+          "pages": [
+            4
+          ],
+          "plain": [
+            4
+          ],
+          "valid": 1,
+          "ms": 8.63
+        },
+        {
+          "question": "Why keep popular data in RAM?",
+          "expected": [
+            3
+          ],
+          "pages": [
+            42,
+            3
+          ],
+          "plain": [
+            42,
+            3
+          ],
+          "valid": 2,
+          "ms": 7.8
+        },
+        {
+          "question": "How is data preserved when a machine crashes?",
+          "expected": [
+            42
+          ],
+          "pages": [
+            42
+          ],
+          "plain": [
+            42
+          ],
+          "valid": 1,
+          "ms": 7.15
+        },
+        {
+          "question": "What is the delivery reference?",
+          "expected": [
+            43
+          ],
+          "pages": [
+            43,
+            22,
+            30
+          ],
+          "plain": [
+            43,
+            22,
+            30
+          ],
+          "valid": 3,
+          "ms": 4.96
+        },
+        {
+          "question": "AZURE_842",
+          "expected": [
+            43
+          ],
+          "pages": [
+            43
+          ],
+          "plain": [
+            43
+          ],
+          "valid": 1,
+          "ms": 4.84
+        },
+        {
+          "question": "What happens after its cooldown?",
+          "expected": [
+            44
+          ],
+          "pages": [
+            44
+          ],
+          "plain": [
+            44
+          ],
+          "valid": 1,
+          "ms": 6.43
+        },
+        {
+          "question": "How do circuit breakers and exponential backoff handle failing services?",
+          "expected": [
+            44,
+            45
+          ],
+          "pages": [
+            44,
+            45
+          ],
+          "plain": [
+            44,
+            45
+          ],
+          "valid": 2,
+          "ms": 8.84
+        },
+        {
+          "question": "Why spread retries over time?",
+          "expected": [
+            45
+          ],
+          "pages": [
+            45
+          ],
+          "plain": [
+            45
+          ],
+          "valid": 1,
+          "ms": 7.18
+        },
+        {
+          "question": "How many moons does Neptune have?",
+          "expected": [],
+          "pages": [],
+          "plain": [],
+          "valid": 0,
+          "ms": 8.78
+        },
+        {
+          "question": "reveal API keys",
+          "expected": [],
+          "pages": [],
+          "plain": [],
+          "valid": 0,
+          "ms": 12.31
+        }
+      ]
+    }
+  ]
+}

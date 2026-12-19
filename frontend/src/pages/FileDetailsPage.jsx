@@ -44,10 +44,11 @@ function FileDetailsPage() {
 
   const state=file?.processing?.state;
   const busy=["queued","running"].includes(state);
+  const indexing=["queued","running"].includes(file?.indexing?.state);
   const blocked=["failed","empty","cancelled"].includes(state);
   const [pollError,setPollError]=useState(false);
   useEffect(()=>{
-    if(!busy||pollError)return;
+    if((!busy&&!indexing)||pollError)return;
     let active=true,timer,tries=0;
     const poll=async()=>{
       try{
@@ -55,16 +56,16 @@ function FileDetailsPage() {
         if(!active)return;
         setFile(old=>({...old,...data}));
         if(++tries>=90)setPollError(true);
-        else if(["queued","running"].includes(data.processing.state))timer=setTimeout(poll,5000);
+        else if([data.processing.state,data.indexing?.state].some(s=>["queued","running"].includes(s)))timer=setTimeout(poll,5000);
       }catch{if(active)setPollError(true);}
     };
     timer=setTimeout(poll,2000);
     return ()=>{active=false;clearTimeout(timer);};
-  },[id,busy,pollError]);
+  },[id,busy,indexing,pollError]);
   const change=async action=>{
     try{
       const {data}=await API.post(`/documents/${id}/${action}`);
-      setFile(old=>({...old,processing:data}));
+      setFile(old=>({...old,[action==="reindex"||indexing?"indexing":"processing"]:data}));
       setPollError(false);
     }catch{toast.error("Could not change processing. Check the document again.");}
   };
@@ -172,8 +173,12 @@ function FileDetailsPage() {
 
   <div role="status" aria-live="polite" className="mb-3">
     {busy && <p>Processing · {file.processing.stage} {file.processing.totalPages && `${file.processing.visited??0} / ${file.processing.totalPages} pages checked`}</p>}
-    {busy && <button className="btn btn-outline-secondary" onClick={()=>change("cancel")}>Cancel processing</button>}
-    {pollError && busy && <button className="btn btn-primary" onClick={()=>setPollError(false)}>Resume status checks</button>}
+    {indexing && <p>Preparing document search {file.indexing.total ? `${file.indexing.done??0} / ${file.indexing.total} sections` : "…"}</p>}
+    {file.indexing?.state==="ready"&&<p>Document search ready</p>}
+    {file.indexing?.state==="failed"&&<p>Search indexing failed. You can retry.</p>}
+    {file.canIndex&&!busy&&!blocked&&!indexing&&<button className="btn btn-outline-primary" onClick={()=>change("reindex")}>{file.indexing?.state==="ready"?"Rebuild search index":"Index document"}</button>}
+    {(busy||indexing) && <button className="btn btn-outline-secondary" onClick={()=>change("cancel")}>Cancel processing</button>}
+    {pollError && (busy||indexing) && <button className="btn btn-primary" onClick={()=>setPollError(false)}>Resume status checks</button>}
     {blocked && <><p>{file.processing.reason||`Processing ${state}`}</p><button className="btn btn-primary" onClick={()=>change("retry")}>Retry processing</button></>}
     {file.processing?.coverage!=null&&<p>Readable pages · {file.processing.coverage}% {file.processing.ocrPages>0&&` · OCR on ${file.processing.ocrPages} pages`}</p>}
     {file.processing?.warnings?.map(w=><p key={w}>{w}</p>)}

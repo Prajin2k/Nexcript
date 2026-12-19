@@ -1,7 +1,7 @@
 import Upload from "../models/Upload.js";
 import { bounds } from "./pagination.js";
 export const metadata =
-  "title fileType mimeType sizeBytes createdAt updatedAt processing summaryStatus";
+  "title fileType mimeType sizeBytes createdAt updatedAt processing indexing summaryStatus";
 export async function listOwned(
   model,
   user,

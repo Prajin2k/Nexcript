@@ -1,7 +1,7 @@
 import { memo, useState, useEffect, useRef } from "react";
 import { toast } from "react-toastify";
 import { FaPaperPlane, FaMicrophone } from "react-icons/fa";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import API from "../services/api";
 import ReactMarkdown from "react-markdown";
 import BrandLogo from "../components/BrandLogo";
@@ -26,7 +26,12 @@ const ChatMessageItem = memo(function ChatMessageItem({ msg }) {
             boxShadow: "0 2px 5px rgba(0,0,0,0.1)",
           }}
         >
-          <ReactMarkdown>{msg.text}</ReactMarkdown>
+          <ReactMarkdown skipHtml disallowedElements={["img"]}>{msg.text}</ReactMarkdown>
+          {msg.mode==="legacy"&&<small>Limited context · no verified references</small>}
+          {msg.citations?.map((c,i)=><div key={i} className="mt-2 small">
+            <Link to={`/preview/${c.document}${c.page?"?page="+c.page:""}`}>[{i+1}] {c.title}{c.page?` · Page ${c.page}`:""}{c.method==="ocr"?" · OCR":""}</Link>
+            <div>{c.excerpt}</div>
+          </div>)}
         </div>
 
         <div
@@ -177,7 +182,7 @@ setListening] =
 
       // Append placeholder AI message immutably BEFORE starting typing timer
       const aiMessage = {
-        _clientId: aiMessageId,
+        _clientId: aiMessageId,mode:response.data.mode,citations:response.data.citations,
         sender: "ai",
         text: "",
         time: new Date().toLocaleTimeString(),

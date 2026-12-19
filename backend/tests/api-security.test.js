@@ -16,6 +16,7 @@ import { Revocation } from "../services/session.js";
 import User from "../models/User.js";
 import Upload from "../models/Upload.js";
 import { Conversation, Message } from "../models/Conversation.js";
+import Chunk from "../models/Chunk.js";
 import Chat from "../models/Chat.js";
 import QuizResult from "../models/QuizResult.js";
 import groqClient from "../config/groq.js";
@@ -197,6 +198,7 @@ beforeEach(() => {
   Conversation.findOne = async () => ({ count: 0, save: async () => {} });
   Conversation.deleteOne = async () => ({});
   Message.deleteMany = async () => ({});
+  Chunk.deleteMany=async()=>({});
   Chat.deleteMany = async () => ({ deletedCount: 0 });
 
   QuizResult.create = async (data) => ({

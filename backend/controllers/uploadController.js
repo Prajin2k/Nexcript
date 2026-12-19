@@ -162,7 +162,7 @@ export const uploadPDF = async (req, res) => {
 
     return res.status(201).json({
       message: responseMessage,
-      upload,
+      upload:{...upload.toObject(),digest:undefined},
       warning: extractedText ? processing.warnings.join(" ") : responseMessage,
     });
   } catch (error) {

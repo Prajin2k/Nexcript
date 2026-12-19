@@ -10,7 +10,7 @@ import { migrate } from "../scripts/migrate-v2.js";
 import { buildTextPdf } from "../tests/fixture.js";
 
 test("isolated replica set, real auth, GridFS, migration, scoring, concurrency and cleanup", async (t) => {
-  process.env.NODE_ENV = "test";
+  process.env.NODE_ENV = "test";process.env.DOCUMENT_WORKER="0";
   process.env.JWT_SECRET = randomUUID();
   process.env.STORAGE_BACKEND = "gridfs";
   await mongoose.connect(

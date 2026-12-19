@@ -18,6 +18,14 @@ export function summaryResponse(upload) {
     summary: upload.summary,
     summaryStatus: status,
     processing: upload.processing,
-    warning: [note, contextWarning(upload, 120000)].filter(Boolean).join(" "),
+    warning: [
+      note,
+      contextWarning(
+        upload,
+        upload.summaryJob?.state === "ready" ? Infinity : 120000,
+      ),
+    ]
+      .filter(Boolean)
+      .join(" "),
   };
 }

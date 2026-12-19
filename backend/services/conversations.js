@@ -1,3 +1,4 @@
+import Chunk from "../models/Chunk.js";
 import mongoose from "mongoose";
 import QuizResult from "../models/QuizResult.js";
 import Chat from "../models/Chat.js";
@@ -19,7 +20,11 @@ export async function writeConversation(upload, turn) {
   const { _id, user } = upload;
   return mongoose.connection.transaction(async (session) => {
     const lock = await Upload.updateOne(
-      { _id, user },
+      {
+        _id,
+        user,
+        ...(turn?.mode === "grounded" ? { revision: upload.revision } : {}),
+      },
       { $inc: { chatRevision: 1 } },
       { session, timestamps: false },
     );
@@ -68,7 +73,7 @@ export async function writeConversation(upload, turn) {
             throw Object.assign(new Error("Conflicting request."), {
               statusCode: 409,
             });
-          return old.text;
+          return { answer: old.text, citations: old.citations, mode: old.mode };
         }
       }
       const common = { conversation: _id, user, createdAt: new Date() };
@@ -85,6 +90,9 @@ export async function writeConversation(upload, turn) {
             sender: "ai",
             text: answer,
             position: thread.count++,
+            citations: turn.citations,
+            mode: turn.mode,
+            usage: turn.usage,
             requestId,
           },
         ],
@@ -92,7 +100,9 @@ export async function writeConversation(upload, turn) {
       );
     }
     if (fresh || turn) await thread.save({ session });
-    return turn ? turn.answer : fresh;
+    return turn
+      ? { answer: turn.answer, citations: turn.citations, mode: turn.mode }
+      : fresh;
   });
 }
 export async function readMessages(upload, input) {
@@ -105,7 +115,7 @@ export async function readMessages(upload, input) {
       user,
       position: { $gte: offset, $lt: offset + limit },
     })
-      .select("sender text createdAt")
+      .select("sender text createdAt mode citations")
       .sort({ position: 1 })
       .limit(limit)
       .lean();
@@ -131,6 +141,7 @@ export async function deleteRecords(upload) {
   await mongoose.connection.transaction(async (session) => {
     const removed = await Upload.deleteOne({ _id, user }, { session });
     if (!removed.deletedCount) throw new Error("Document no longer available");
+    await Chunk.deleteMany({ file: _id, user }, { session });
     await Message.deleteMany({ conversation: _id, user }, { session });
     await Conversation.deleteOne({ _id, user }, { session });
     await Chat.deleteMany({ fileId: _id }, { session });

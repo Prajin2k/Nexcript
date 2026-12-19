@@ -1,7 +1,7 @@
 import { randomUUID, createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import Upload from "../models/Upload.js";
-import { capacity, enabled, producer } from "../config/queue.js";
+import { connection, capacity, enabled, producer } from "../config/queue.js";
 export async function digest(path) {
   const hash = createHash("sha256");
   for await (const part of createReadStream(path)) hash.update(part);
@@ -12,7 +12,13 @@ export function fail(statusCode, message) {
   return Object.assign(Error(message), { statusCode });
 }
 export async function schedule(kind, save) {
-  if (!enabled()) throw fail(503, "Processing unavailable.");
+  if (!enabled() || !process.env.REDIS_URL)
+    throw fail(503, "Processing unavailable.");
+  try {
+    connection();
+  } catch {
+    throw fail(503, "Invalid queue configuration.");
+  }
   const key = randomUUID();
   const taken = new Set(
     await Upload.distinct("work.slot", { "work.slot": { $exists: true } }),
@@ -52,8 +58,6 @@ export async function publish(doc) {
   );
 }
 export async function reconcile() {
-  const queue = producer();
-  if (!(await queue.getWorkersCount())) return;
   const controls = await Upload.find({ "work.slot": { $exists: true } })
     .select("work user")
     .limit(capacity())

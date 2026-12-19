@@ -1,4 +1,8 @@
 import { control } from "../services/jobs.js";
+import { summaryResponse } from "../services/coverage.js";
+import { model } from "../rag/embeddings.js";
+import { enabled } from "../config/queue.js";
+import { queueIndex } from "../rag/indexing.js";
 import { Router } from "express";
 import { protect } from "../middleware/authMiddleware.js";
 import { paged, ownedId, validate } from "../middleware/validate.js";
@@ -13,7 +17,7 @@ router.use(protect);
 router.get("/", paged, getUploads);
 const show = (fields) => async (req, res) => {
   const doc = await findOwnedUpload(req.params.id, req.user._id, res, fields);
-  if (doc) res.json(doc);
+  if (doc) res.json({ ...doc.toObject(), canIndex: !!model() && enabled() });
 };
 router.get("/:id", ownedId, show(metadata));
 router.get(
@@ -26,11 +30,13 @@ router.get("/:id/status", ownedId, async (req, res) => {
     req.params.id,
     req.user._id,
     res,
-    "processing summaryStatus",
+    "processing indexing summaryStatus summaryJob",
   );
   if (doc)
     res.json({
       processing: doc.processing?.state ? doc.processing : { state: "unknown" },
+      indexing: doc.indexing,
+      summaryJob: doc.summaryJob,
       summaryStatus: doc.summaryStatus ?? "unknown",
     });
 });
@@ -62,6 +68,22 @@ router.get("/:id/thumbnail", ownedId, async (req, res) => {
   if (!doc) return;
   if (!doc.thumbnail) return res.sendStatus(404);
   res.type("image/jpeg").send(doc.thumbnail);
+});
+router.post("/:id/reindex", ownedId, async (req, res) => {
+  const filter = { _id: req.params.id, user: req.user._id };
+  if (!(await Upload.exists(filter)))
+    return res.status(404).json({ message: "Document not found." });
+  const doc = await queueIndex(filter);
+  res.status(202).json(doc.indexing);
+});
+router.get("/:id/summary", ownedId, async (req, res) => {
+  const doc = await findOwnedUpload(
+    req.params.id,
+    req.user._id,
+    res,
+    "summary summaryStatus summaryJob processing",
+  );
+  if (doc) res.json({ ...summaryResponse(doc), summaryJob: doc.summaryJob });
 });
 router.delete("/:id", ownedId, deleteUpload);
 export default router;

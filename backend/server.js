@@ -158,6 +158,7 @@ export const createApp = () => {
       (req.method === "GET" ? readLimiter : aiLimiter)(req, res, next),
     chatRoutes,
   );
+  app.post("/api/documents/:id/reindex",policy("REINDEX",10));
   app.use("/api/documents", readLimiter, documentRoutes);
   app.use("/api/history", readLimiter, historyRoutes);
   app.use("/api", collections);

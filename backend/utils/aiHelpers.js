@@ -219,7 +219,14 @@ export const validateFlashcards = (data) => {
 
 export const sanitizePromptText = (text, maxLength = 18000) => {
   if (typeof text !== "string") return "";
-  return text.replace(/\0/g, "").slice(0, maxLength).trim();
+  return text
+    .replace(/\0/g, "")
+    .replace(
+      /(?:gsk_|sk-)[A-Za-z0-9_-]{16,}|(?:JWT_SECRET|MONGO_URI|API_KEY|PASSWORD)\s*[:=]\s*\S+|mongodb(?:\+srv)?:\/\/\S+/gi,
+      "[redacted]",
+    )
+    .slice(0, maxLength)
+    .trim();
 };
 
 export const ALLOWED_LANGUAGES = new Set([

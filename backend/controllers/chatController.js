@@ -1,3 +1,5 @@
+import { suspicious } from "../rag/retrieval.js";
+import { grounded, insufficient } from "../rag/evidence.js";
 import { contextWarning } from "../services/coverage.js";
 import client, { DEFAULT_AI_MODEL } from "../config/groq.js";
 import { writeConversation, readMessages } from "../services/conversations.js";
@@ -33,10 +35,28 @@ export const chatWithPDF = async (req, res) => {
       id,
       req.user._id,
       res,
-      "user createdAt extractedText processing",
+      "user title createdAt extractedText processing revision indexing",
     );
     if (!upload) return;
 
+    const decline = async () => {
+      const saved = await writeConversation(upload, {
+        ...insufficient,
+        question: cleanQuestion,
+        requestId: req.body.requestId,
+      });
+      return res.json(saved);
+    };
+    if (suspicious(cleanQuestion)) return await decline();
+    if (upload.revision && upload.indexing?.state === "ready") {
+      const result = await grounded(upload, cleanQuestion, req.operationSignal);
+      const saved = await writeConversation(upload, {
+        ...result,
+        question: cleanQuestion,
+        requestId: req.body.requestId,
+      });
+      return res.json({ ...saved, warning: contextWarning(upload, Infinity) });
+    }
     // GET EXTRACTED DOCUMENT TEXT
     const documentText = upload.extractedText || "";
 
@@ -49,6 +69,7 @@ export const chatWithPDF = async (req, res) => {
     // LIMIT DOCUMENT CONTEXT
     const extractedText = sanitizePromptText(documentText, 18000);
 
+    if (suspicious(extractedText)) return await decline();
     // DETECT RESUME-RELATED QUESTIONS
     const isResumeQuestion =
       /resume|cv|curriculum vitae|ats|job application|career|skills|projects|experience/i.test(
@@ -149,13 +170,17 @@ RULES:
       "I couldn't generate a response. Please try again.";
 
     const saved = await writeConversation(upload, {
+      mode: "legacy",
       question: cleanQuestion,
       answer,
       requestId: req.body.requestId,
     });
     return res
       .status(200)
-      .json({ warning: contextWarning(upload, 18000), answer: saved });
+      .json({
+        warning: "Limited document context. " + contextWarning(upload, 18000),
+        ...saved,
+      });
   } catch (error) {
     if ([404, 409].includes(error.statusCode))
       return res.status(error.statusCode).json({ message: error.message });

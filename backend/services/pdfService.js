@@ -50,7 +50,10 @@ export const extractPDFText = (filePath, metadata = {}, parent, visit) =>
             failed = true;
           } finally {
             try {
-              if (visit) await visit(page, value, i, pdf.numPages, failed);
+              if (visit) {
+                try{await visit(page,value,i,pdf.numPages,failed);}
+                catch(error){if(!error.statusCode)error.statusCode=503;throw error;}
+              }
             } finally {
               page?.cleanup?.();
             }

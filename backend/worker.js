@@ -1,3 +1,7 @@
+import { indexDocument, nextIndex, publishIndex } from "./rag/indexing.js";
+import { model } from "./rag/embeddings.js";
+import { publish } from "./services/jobs.js";
+import { summarizeAll } from "./rag/summary.js";
 import mongoose from "mongoose";
 import { Worker, UnrecoverableError } from "bullmq";
 import { randomUUID } from "node:crypto";
@@ -29,7 +33,8 @@ async function extract(doc, signal, progress) {
 export async function execute(job) {
   const { id, user, key } = job.data,
     kind = job.name;
-  if (kind !== "processing") throw new UnrecoverableError("Unsupported task");
+  if (!["processing", "indexing", "summaryJob"].includes(kind))
+    throw new UnrecoverableError("Unsupported task");
   const lease = randomUUID();
   const match = { _id: id, user, "work.key": key, "work.kind": kind };
   const doc = await Upload.findOneAndUpdate(
@@ -42,7 +47,7 @@ export async function execute(job) {
         [kind + ".startedAt"]: new Date(),
       },
     },
-    { returnDocument: "after" },
+    { returnDocument: "after", projection: "+pages +summaryParts" },
   );
   if (!doc) return;
   match["work.lease"] = lease;
@@ -67,14 +72,27 @@ export async function execute(job) {
     if (doc.work.attempts > 3)
       throw new UnrecoverableError("Retries exhausted");
     const result = await bounded(
-      (signal) => extract(doc, signal, progress),
+      (signal) =>
+        kind === "summaryJob"
+          ? summarizeAll(doc, signal, progress, match)
+          : kind === "indexing"
+            ? indexDocument(doc, signal, progress, match)
+            : extract(doc, signal, progress),
       setting("JOB_MS", 240000, 900000),
       controller.signal,
     );
     result[kind].startedAt = doc[kind].startedAt;
     result[kind].finishedAt = new Date();
     result[kind].jobId = key;
-    await Upload.updateOne(match, { $set: result, $unset: { work: 1 } });
+    if (kind === "indexing") await publishIndex(match, result);
+    else if (kind === "processing" && model() && result.extractedText) {
+      const updated = await Upload.findOneAndUpdate(
+        match,
+        { $set: { ...result, ...nextIndex(doc.work.slot) } },
+        { returnDocument: "after", projection: "user work" },
+      );
+      if (updated) publish(updated).catch(() => {});
+    } else await Upload.updateOne(match, { $set: result, $unset: { work: 1 } });
   } catch (err) {
     const permanent =
       err.statusCode === 400 || err instanceof UnrecoverableError;

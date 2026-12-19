@@ -18,6 +18,22 @@ const message = new Schema(
     position: { type: Number, required: true },
     sender: { type: String, enum: ["user", "ai"], required: true },
     text: { type: String, required: true, maxlength: 20000 },
+    mode: String,
+    usage: { totalTokens: Number },
+    citations: {
+      type: [
+        {
+          _id: false,
+          document: String,
+          title: String,
+          page: Number,
+          chunk: String,
+          excerpt: String,
+          method: String,
+        },
+      ],
+      default: undefined,
+    },
     requestId: String,
     createdAt: Date,
   },

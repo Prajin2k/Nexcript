@@ -283,14 +283,29 @@ const addFooter = (doc) => {
   // FETCH SUMMARY
 useEffect(() => {
 
+  const controller=new AbortController();
   const fetchSummary =
     async () => {
 
       try {
 
         setStatus("Generating AI summary...");
-        setProgress(30);
-        const {data:selectedFile} = await API.post(`/ai/summary/${id}`, {});
+        setProgress(0);
+        const options={signal:controller.signal};
+        const response=await API.post(`/ai/summary/${id}`,{},options);
+        let selectedFile=response.data;
+        if(response.status===202){
+          for(let n=0;n<90;n++){
+            await new Promise(resolve=>setTimeout(resolve,4000));
+            if(controller.signal.aborted)return;
+            selectedFile=(await API.get(`/documents/${id}/summary`,options)).data;
+            const job=selectedFile.summaryJob;
+            if(job?.state==="ready")break;
+            if(!job||["failed","cancelled"].includes(job.state)||n===89)throw new Error();
+            if(job.total)setProgress(Math.floor(100*job.done/job.total));
+            setStatus(job.stage==="combining"?"Combining sections…":"Summarizing sections…");
+          }
+        }
         setWarning(selectedFile.warning || "");
         if (selectedFile) {
 
@@ -313,6 +328,7 @@ setStatus(
 
       } catch (error) {
 
+        if(controller.signal.aborted)return;
         toast.error(error.response?.data?.message || "Failed to generate summary");
         setSummary("");
         setStatus("Failed to generate summary");
@@ -321,6 +337,7 @@ setStatus(
     };
 
   fetchSummary();
+  return ()=>controller.abort();
 
 }, [id]);
 

@@ -152,7 +152,7 @@ export async function pages(path, type, signal, progress) {
       dims.width * dims.height > env.MAX_IMAGE_PIXELS
     )
       throw Object.assign(Error(), { statusCode: 400 });
-    const img = await loadImage(path);
+    const img = await loadImage(path).catch(()=>{throw Object.assign(Error(),{statusCode:400})});
     const canvas = createCanvas(img.width, img.height);
     const ctx = canvas.getContext("2d");
     ctx.fillStyle = "white";

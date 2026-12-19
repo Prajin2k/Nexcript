@@ -360,6 +360,7 @@ function FlashcardPage() {
             flashcards[currentCard]
               .answer
           }
+          {flashcards[currentCard].source?.page&&<small className="d-block">Page {flashcards[currentCard].source.page}</small>}
 
         </h2>
 
