@@ -22,6 +22,7 @@ function Layout({ children }) {
     { name: "Upload", path: "/upload" },
     { name: "Files", path: "/files" },
     {name:"Library",path:"/library"},
+    {name:"Research",path:"/research"},
     {name:"Learning",path:"/learn"},
   ];
 

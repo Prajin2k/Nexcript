@@ -1,5 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   FiArrowUp,
@@ -28,6 +33,7 @@ export default function Workspace() {
   return <Desk id={id} key={id} />;
 }
 function Desk({ id }) {
+  const initial = useLocation().state?.citation;
   const [params, setParams] = useSearchParams();
   const tab = Object.hasOwn(tools, params.get("tool"))
       ? params.get("tool")
@@ -44,7 +50,7 @@ function Desk({ id }) {
     [page, turn] = useState(() =>
       Math.max(1, Math.min(150, parseInt(params.get("page"), 10) || 1)),
     ),
-    [source, cite] = useState(),
+    [source, cite] = useState(initial?.document === id ? initial : undefined),
     [mobile, show] = useState(
       () => params.has("page") && window.innerWidth <= 950,
     ),
@@ -206,7 +212,7 @@ function Desk({ id }) {
       >
         <div className="left" tabIndex={-1} ref={ref}>
           <Suspense fallback="Loading viewer…">
-            <Reader id={id} page={page} turn={turn} />
+            <Reader source={source} id={id} page={page} turn={turn} />
           </Suspense>
         </div>
 

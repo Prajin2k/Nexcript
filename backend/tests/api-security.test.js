@@ -1,3 +1,4 @@
+import Run from "../models/Research.js";
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
@@ -201,6 +202,7 @@ beforeEach(() => {
   Conversation.distinct=()=>({session:async()=>[]});Conversation.deleteMany=async()=>({});
   Message.deleteMany = async () => ({});
   for(const model of studyModels)model.deleteMany=async()=>({});
+  Run.deleteMany=async()=>({});
   Chunk.deleteMany=async()=>({});
   Chat.deleteMany = async () => ({ deletedCount: 0 });
 

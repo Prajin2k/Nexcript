@@ -35,6 +35,7 @@ export function validateClaims(raw, rows, upload) {
       return insufficient;
     citations.push({
       document: String(upload._id),
+      revision:upload.revision,
       title: upload.title,
       page: row.page,
       chunk: String(row._id),

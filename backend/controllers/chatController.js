@@ -1,3 +1,4 @@
+import {verify} from "../rag/verify.js";
 import { generate } from "../services/stream.js";
 import { suspicious } from "../rag/retrieval.js";
 import { grounded, insufficient } from "../rag/evidence.js";
@@ -78,6 +79,7 @@ export const chatWithPDF = async (req, res) => {
     if (suspicious(cleanQuestion)) return await decline();
     if (upload.revision && upload.indexing?.state === "ready") {
       const result = await grounded(upload, cleanQuestion, req.operationSignal);
+      if(result.citations?.length&&!await verify(upload.user,[id],result.citations))return decline();
       const saved = await writeConversation(upload, {
         ...result,
         question: cleanQuestion,

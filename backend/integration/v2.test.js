@@ -7,6 +7,8 @@ import client from "../config/groq.js";
 import { migrateStudy } from "../scripts/migrate-study-v1.js";
 import { Review, Note } from "../models/Study.js";
 import Quiz from "../models/QuizResult.js";
+import Run from "../models/Research.js";
+import Upload from "../models/Upload.js";
 import Chat from "../models/Chat.js";
 import { Message, Conversation } from "../models/Conversation.js";
 import { migrate } from "../scripts/migrate-v2.js";
@@ -402,7 +404,115 @@ test("isolated replica set, real auth, GridFS, migration, scoring, concurrency a
   await request("learning/notes/" + note._id, "DELETE", undefined, 404);
   assert.equal((await request("learning/dashboard")).total, 0);
   token = original;
+  const research = "research";
+  await Run.createIndexes();
+  const d2 = await Upload.create({
+    user: (await Upload.findById(id)).user,
+    fileType: "pdf",
+    title: "Alternate",
+    fileUrl: "fixture.pdf",
+    extractedText: "Nexcript verifies a different workflow.",
+  });
+  const ask = {
+    key: randomUUID(),
+    files: [id, String(d2._id)],
+    mode: "compare",
+    question: "Nexcript verifies",
+    criteria: "Nexcript",
+  };
+  const before = client.chat.completions.create;
+  client.chat.completions.create = async () => ({
+    usage: { prompt_tokens: 90, completion_tokens: 40 },
+    choices: [
+      {
+        message: {
+          content: JSON.stringify([
+            {
+              kind: "similarity",
+              text: "Both mention verification.",
+              sources: [
+                { id: 1, quote: "Nexcript verifies" },
+                { id: 2, quote: "Nexcript verifies" },
+              ],
+            },
+          ]),
+        },
+      },
+    ],
+  });
+  const report = await request(research, "POST", ask);
+  console.log(
+    "Comparison ms",
+    report.durationMs,
+    report.steps.map((s) => s.name),
+  );
+  assert.equal(report.result.findings[0].citations.length, 2);
+  assert.equal((await request(research, "POST", ask))._id, report._id);
+  await request(research, "POST", { ...ask, question: "other" }, 409);
+  token = foreign;
+  await request(research + "/" + ask.key, "GET", undefined, 404);
+  await request(research, "POST", { ...ask, key: randomUUID() }, 404);
+  token = original;
+  const planRun = await request(research, "POST", {
+    ...ask,
+    mode: "plan",
+    key: randomUUID(),
+  });
+  assert.equal(planRun.result.schedule.length, 5);
+  await request(
+    "research/" + planRun.key + "/save",
+    "POST",
+    { confirm: false },
+    400,
+  );
+  assert.ok(
+    (
+      await request("research/" + planRun.key + "/save", "POST", {
+        confirm: true,
+      })
+    ).savedAt,
+  );
+  client.chat.completions.create = async () => {
+    throw Error("unavailable");
+  };
+  const degraded = await request(research, "POST", {
+    ...ask,
+    key: randomUUID(),
+    mode: "synthesis",
+  });
+  assert.equal(degraded.status, "partial");
+  assert.equal(degraded.result.extra.length, 2);
+  const halt = randomUUID();
+  let entered;
+  const started = new Promise((resolve) => {
+    entered = resolve;
+  });
+  client.chat.completions.create = (_, opts) =>
+    new Promise((_, reject) => {
+      entered();
+      opts.signal.addEventListener("abort", () => reject(Error()), {
+        once: true,
+      });
+    });
+  const running = request(research, "POST", { ...ask, key: halt });
+  await Promise.race([
+    started,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(Error("provider not reached")), 4000).unref(),
+    ),
+  ]);
+  await request("research/" + halt + "/cancel", "POST", {});
+  assert.equal((await running).status, "cancelled");
+  await Upload.updateOne(
+    { _id: d2._id },
+    { extractedText: "Different source" },
+  );
+  assert.equal((await request("research/" + ask.key)).status, "stale");
+  await request("research/" + ask.key, "DELETE", { confirm: true });
+  client.chat.completions.create = before;
+  await Upload.deleteOne({ _id: d2._id });
   await request(doc, "DELETE");
+  assert.equal(await Run.countDocuments(), 0);
   assert.equal(await Note.countDocuments(), 0);
   assert.equal(await Review.countDocuments(), 0);
   assert.equal(await Message.countDocuments(), 0);

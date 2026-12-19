@@ -5,7 +5,7 @@ import * as pdf from "pdfjs-dist";
 import worker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "pdfjs-dist/web/pdf_viewer.css";
 pdf.GlobalWorkerOptions.workerSrc = worker;
-export default function Reader({ id, page, turn }) {
+export default function Reader({ id, page, turn, source }) {
   const [doc, set] = useState(),
     [zoom, scale] = useState(1),
     [width, size] = useState(640),
@@ -90,6 +90,35 @@ export default function Reader({ id, page, turn }) {
           viewport,
         });
         await layer.render();
+        if (
+          !disposed &&
+          source?.page === page &&
+          source.method !== "ocr" &&
+          CSS.highlights &&
+          window.Highlight
+        ) {
+          const query = source.excerpt?.replace(/\s/g, "");
+          const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+          let node,
+            joined = "";
+          const points = [];
+          while ((node = walker.nextNode())) {
+            for (let i = 0; i < node.length; i++)
+              if (!/\s/.test(node.data[i])) {
+                joined += node.data[i];
+                points.push([node, i]);
+              }
+          }
+          const at = joined.indexOf(query);
+          if (query && at >= 0 && joined.lastIndexOf(query) === at) {
+            const range = new Range(),
+              [end, offset] = points[at + query.length - 1];
+            range.setStart(...points[at]);
+            range.setEnd(end, offset + 1);
+            CSS.highlights.set("nx-source", new Highlight(range));
+            end.parentElement.scrollIntoView({ block: "center" });
+          }
+        }
       })
       .catch(() => {
         if (!disposed) note("Page unavailable. Try a different page.");
@@ -98,8 +127,9 @@ export default function Reader({ id, page, turn }) {
       disposed = true;
       job?.cancel();
       layer?.cancel();
+      CSS.highlights?.delete("nx-source");
     };
-  }, [doc, page, width, zoom]);
+  }, [doc, page, width, zoom, source]);
   async function locate(e) {
     e.preventDefault();
     const q = search.trim().toLowerCase(),

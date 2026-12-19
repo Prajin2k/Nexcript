@@ -87,7 +87,7 @@ export async function retrieve(upload, question, signal, context = {}) {
     return [];
   if (suspicious(question)) return [];
   let history = [];
-  if (rewrite(question, ["context"]) !== question)
+  if (!context.isolated && rewrite(question, ["context"]) !== question)
     history = (
       await Message.find({
         conversation: upload.thread||scope.file,

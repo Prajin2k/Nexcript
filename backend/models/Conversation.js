@@ -26,6 +26,7 @@ const message = new Schema(
         {
           _id: false,
           document: String,
+          revision:String,
           title: String,
           page: Number,
           chunk: String,
