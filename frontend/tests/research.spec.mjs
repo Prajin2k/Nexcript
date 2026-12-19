@@ -109,7 +109,9 @@ test("compare selected sources, inspect citations and confirm plan retention", a
       ]),
     );
     console.log("Research axe", width, JSON.stringify(issues));
-    expect(issues.filter((v) => v[1] === "critical")).toEqual([]);
+    expect(
+      issues.filter((v) => ["critical", "serious"].includes(v[1])),
+    ).toEqual([]);
   }
   await page.getByRole("button", { name: "Study plan" }).click();
   await page.getByRole("button", { name: "Draft plan" }).click();

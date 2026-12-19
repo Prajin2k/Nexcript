@@ -235,7 +235,13 @@ export default function Reader({ id, page, turn, source }) {
           </form>
         )}
       </div>
-      <div className="paper" ref={box}>
+      <div
+        className="paper"
+        role="region"
+        aria-label="PDF page"
+        tabIndex={0}
+        ref={box}
+      >
         <span role="status">{msg}</span>
         {image && (
           <img

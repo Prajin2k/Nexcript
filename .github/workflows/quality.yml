@@ -13,6 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
+      A11Y: "1"
       VITE_API_URL: http://127.0.0.1:5000/api
     steps:
       - uses: actions/checkout@v4

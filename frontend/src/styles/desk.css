@@ -399,3 +399,4 @@
 .research-grid section,.research fieldset{min-width:0}
 @media(max-width:900px){.research-grid{display:block}.research-grid>section:first-child{max-height:36vh;overflow:auto}.research td{padding:2px}.research blockquote{padding:6px}}
 ::highlight(nx-source){background:#ffe483;color:#1a2338}
+.paper:focus-visible{outline:3px solid #379aff;outline-offset:-4px}

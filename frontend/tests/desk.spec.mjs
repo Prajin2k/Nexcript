@@ -55,7 +55,33 @@ async function setup(page) {
     });
   });
 }
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
 async function shot(page, name) {
+  if (process.env.A11Y) {
+    if (!(await page.evaluate(() => !!window.axe)))
+      await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+    const issues = await page.evaluate(async () =>
+      (
+        await window.axe.run(document, {
+          runOnly: {
+            type: "tag",
+            values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"],
+          },
+        })
+      ).violations.map((v) => [
+        v.id,
+        v.impact,
+        v.nodes.length,
+        v.nodes[0].target,
+      ]),
+    );
+    console.log("AXE", name, JSON.stringify(issues));
+    expect(
+      issues.filter((v) => ["critical", "serious"].includes(v[1])),
+    ).toEqual([]);
+  }
+
   if (process.env.SHOTS)
     await page.screenshot({ path: "/tmp/" + name + ".png" });
 }
@@ -72,7 +98,13 @@ test("private PDF, chat stream, citation, responsive layout and library", async 
   await page.getByRole("button", { name: /\[1\] Page 2/ }).click();
   await expect(page.getByRole("spinbutton")).toHaveValue("2");
   await expect(page.locator(".textLayer")).toContainText("Indexes");
-  await expect.poll(()=>page.evaluate(()=>CSS.highlights.get("nx-source")?.values().next().value?.toString())).toBe("Indexes accelerate retrieval");
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        CSS.highlights.get("nx-source")?.values().next().value?.toString(),
+      ),
+    )
+    .toBe("Indexes accelerate retrieval");
   await page.getByLabel("Reader width").press("ArrowRight");
   for (const width of [1440, 1024, 768, 390, 360]) {
     await page.setViewportSize({ width, height: 800 });
