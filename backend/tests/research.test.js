@@ -68,3 +68,24 @@ test("study drafts respect daily budget and exam date", () => {
     [25, 25],
   );
 });
+import { checkProduction } from "../config/env.js";
+test("production configuration rejects unsafe defaults and unapproved embedding destinations", () => {
+  const valid = {
+    JWT_SECRET: crypto.randomUUID(),
+    FRONTEND_URL: "https://example.org",
+    TRUST_PROXY: "1",
+  };
+  checkProduction(valid);
+  for (const patch of [
+    { JWT_SECRET: "x".repeat(40) },
+    { FRONTEND_URL: "*" },
+    { DOCUMENT_WORKER: "1", REDIS_URL: "redis://example.org" },
+    {
+      EMBED_PROVIDER: "http",
+      EMBED_MODEL: "test",
+      EMBED_URL: "https://127.0.0.1",
+      EMBED_ALLOWED_HOST: "127.0.0.1",
+    },
+  ])
+    assert.throws(() => checkProduction({ ...valid, ...patch }));
+});

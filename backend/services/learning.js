@@ -27,7 +27,11 @@ export function streaks(days, today) {
   };
 }
 export function schedule(previous, outcome, today) {
-  const n = previous?.interval || 0;
+  const last = previous?.interval || 0;
+  const late = previous?.due
+    ? Math.max(0, (Date.parse(today) - Date.parse(previous.due)) / day)
+    : 0;
+  const n = late > last ? Math.ceil(last / 2) : last;
   const interval = Math.min(
     365,
     {
@@ -52,6 +56,8 @@ export function topicOf(source) {
   if (!text) return null;
   return (
     text
+      .replace(/^(?:chapter|unit|section)\s+[\d.IVX]+\s*[:.\-–]?\s*/i, "")
+      .replace(/^#+\s*/, "")
       .split(/[.:;!?]/)[0]
       .split(" ")
       .slice(0, 6)

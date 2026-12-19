@@ -1,7 +1,7 @@
 import { Router } from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
-import Run from "../models/Research.js";
+import Run, { ResearchUsage } from "../models/Research.js";
 import Upload from "../models/Upload.js";
 import { request, execute } from "../research/tools.js";
 import { verify } from "../rag/verify.js";
@@ -78,7 +78,7 @@ r.post(
       { returnDocument: "after" },
     );
     live.get(user + match.key)?.abort();
-    return cancelled || Run.findOne(match);
+    return cancelled || visible(user, await Run.findOne(match).lean());
   }),
 );
 const confirm = (body) =>
@@ -123,13 +123,19 @@ r.post(
       return previous.signature === signature
         ? visible(user, previous)
         : conflict();
-    if (
-      (await Run.countDocuments({
-        user,
-        createdAt: { $gte: new Date(Date.now() - 3600000) },
-      })) >= 20
-    )
-      conflict();
+    // Count starts independently of deletable history, across replicas.
+    const hour = Math.floor(Date.now() / 3600000);
+    const bucket = hash(String(user) + "/" + hour);
+    const quota = await ResearchUsage.findOneAndUpdate(
+      { _id: bucket },
+      {
+        $inc: { count: 1 },
+        $setOnInsert: { expiresAt: new Date((hour + 2) * 3600000) },
+      },
+      { upsert: true, returnDocument: "after" },
+    );
+    if (quota.count > 20)
+      throw Object.assign(Error("Research limit reached"), { statusCode: 429 });
     const run = await Run.create({
       ...input,
       user,

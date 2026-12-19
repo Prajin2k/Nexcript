@@ -4,10 +4,13 @@ import { pathToFileURL } from "node:url";
 import { Folder } from "../routes/workspace.js";
 import { Conversation } from "../models/Conversation.js";
 import { studyModels, Preferences } from "../models/Study.js";
+import Run, { ResearchUsage } from "../models/Research.js";
 import Quiz from "../models/QuizResult.js";
 import Upload from "../models/Upload.js";
 export async function migrateStudy(apply = false) {
   const models = [
+    Run,
+    ResearchUsage,
     Folder,
     Conversation,
     Upload,

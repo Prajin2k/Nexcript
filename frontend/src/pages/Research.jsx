@@ -61,6 +61,7 @@ export default function Research() {
     e.preventDefault();
     const values = Object.fromEntries(new FormData(e.currentTarget)),
       key = crypto.randomUUID();
+    if (values.explain) values.explain = true;
     if (!values.exam) delete values.exam;
     for (const k of ["minutes", "days"])
       if (k in values) values[k] = Number(values[k]);
@@ -245,6 +246,10 @@ export default function Research() {
               {mode === "plan" && (
                 <div className="settings">
                   <label>
+                    <input type="checkbox" name="explain" /> Explain this draft
+                    with AI (shares goal and activity labels)
+                  </label>
+                  <label>
                     Minutes a day
                     <input
                       name="minutes"
@@ -354,6 +359,7 @@ export default function Research() {
                 </>
               )}
               <Sources items={result?.extra || []} />
+              {result?.explanation && <p>{result.explanation}</p>}
               {result?.schedule?.map((t) => (
                 <article key={t.date}>
                   <Link to={"/learn/" + t.file}>

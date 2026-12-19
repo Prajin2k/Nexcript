@@ -25,7 +25,11 @@ test("isolated replica set, real auth, GridFS, migration, scoring, concurrency a
       "?replicaSet=rsTest",
     { serverSelectionTimeoutMS: 5000 },
   );
-  const server = createApp().listen(0, "127.0.0.1");
+  process.env.FRONTEND_URL = "http://127.0.0.1:4173";
+  const server = createApp().listen(
+    process.env.REHEARSE ? 5000 : 0,
+    "127.0.0.1",
+  );
   await new Promise((resolve) => server.once("listening", resolve));
   t.after(async () => {
     server.close();
@@ -349,6 +353,22 @@ test("isolated replica set, real auth, GridFS, migration, scoring, concurrency a
   );
   assert.equal(timeout.unanswered, 1);
   assert.equal(timeout.score, 0);
+  mock([
+    {
+      source: 1,
+      quote,
+      question: "Nexcript verifies.",
+      answer: "True",
+      options: ["True", "False"],
+      explanation: "Named in the passage.",
+    },
+  ]);
+  const binary = await request("learning/exams", "POST", {
+    ...exam,
+    format: "boolean",
+  });
+  assert.deepEqual(binary.quiz[0].options, ["True", "False"]);
+  assert.equal(binary.quiz[0].answer, undefined);
   mock([{ source: 1, quote, text: "Nexcript verification." }]);
   const note = await request("learning/notes", "POST", {
     ...source,
@@ -404,6 +424,15 @@ test("isolated replica set, real auth, GridFS, migration, scoring, concurrency a
   await request("learning/notes/" + note._id, "DELETE", undefined, 404);
   assert.equal((await request("learning/dashboard")).total, 0);
   token = original;
+  const decision = { file: id, key: "sample", state: "done" };
+  await request("learning/decisions", "PUT", decision);
+  assert.equal(
+    (await request("learning/dashboard")).decisions[0].state,
+    "done",
+  );
+  token = foreign;
+  await request("learning/decisions", "PUT", decision, 404);
+  token = original;
   const research = "research";
   await Run.createIndexes();
   const d2 = await Upload.create({
@@ -441,6 +470,8 @@ test("isolated replica set, real auth, GridFS, migration, scoring, concurrency a
     ],
   });
   const report = await request(research, "POST", ask);
+  if (process.env.REHEARSE)
+    await (await import("./rehearse.js")).rehearse(request, token, id);
   console.log(
     "Comparison ms",
     report.durationMs,
@@ -453,11 +484,18 @@ test("isolated replica set, real auth, GridFS, migration, scoring, concurrency a
   await request(research + "/" + ask.key, "GET", undefined, 404);
   await request(research, "POST", { ...ask, key: randomUUID() }, 404);
   token = original;
+  client.chat.completions.create = async () => ({
+    choices: [
+      { message: { content: "Recall helps you revisit earlier mistakes." } },
+    ],
+  });
   const planRun = await request(research, "POST", {
     ...ask,
     mode: "plan",
+    explain: true,
     key: randomUUID(),
   });
+  assert.match(planRun.result.explanation, /Recall/);
   assert.equal(planRun.result.schedule.length, 5);
   await request(
     "research/" + planRun.key + "/save",

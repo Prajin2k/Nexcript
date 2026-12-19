@@ -46,3 +46,20 @@ test("weak indicators require repeated evidence across graded sessions", () => {
   assert.equal(topics([a, a, { ...a, _id: 1 }])[0].status, "Weak");
   assert.equal(topics([a, { ...a, file: "b" }]).length, 2);
 });
+test("late reviews shorten the next interval and equivalent headings share labels", () => {
+  assert.equal(
+    schedule({ interval: 10, due: "2026-01-01" }, "Good", "2026-01-22")
+      .interval,
+    10,
+  );
+  assert.equal(topicOf({ excerpt: "Unit IV: Trees: branches" }), "Trees");
+  assert.equal(
+    streaks(
+      Array.from({ length: 700 }, (_, i) =>
+        new Date(i * 86400000).toISOString().slice(0, 10),
+      ),
+      "1971-12-01",
+    ).longest,
+    700,
+  );
+});

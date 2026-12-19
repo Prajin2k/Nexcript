@@ -139,10 +139,11 @@ function Overview({ d, file }) {
     due = schedule.filter((s) => s.due <= d.today);
   const suggestions = [
     ...due.map((s) => [
-      s._id,
+      s._id + "-" + s.version,
       to(s.file, "Review", { card: s.card }),
       "Review " + title(s.file),
       s.due < d.today ? "Overdue since " + s.due : "Due today",
+      s.file,
     ]),
     ...d.pending
       .filter(filter)
@@ -151,17 +152,35 @@ function Overview({ d, file }) {
         to(a.file, "Exam", { attempt: a._id }),
         "Resume " + title(a.file),
         "Unfinished " + a.mode,
+        a.file,
       ]),
     ...topics
       .filter((t) => t.status === "Weak")
       .map((t) => [
-        t.file + t.label,
+        t.file + t.label + t.last,
         to(t.file, "Exam", { topic: t.label }),
         "Practice " + t.label,
         t.mistakes + " recent mistakes",
+        t.file,
       ]),
   ];
-  const action = suggestions.find((s) => !hidden.includes(s[0]));
+  const action = suggestions.find(
+    (s) =>
+      !hidden.includes(s[0]) &&
+      !d.decisions?.some((v) => v.key === s[0] && v.file === s[4]),
+  );
+  async function mark(state) {
+    try {
+      await update("put", base + "decisions", {
+        key: action[0],
+        file: action[4],
+        state,
+      });
+      dismiss([...hidden, action[0]]);
+    } catch {
+      warn("Could not save this choice.");
+    }
+  }
   async function save(e) {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.currentTarget));
@@ -243,7 +262,7 @@ function Overview({ d, file }) {
       <div role="status">
         {msg}
         {d.limited &&
-          " Recent records only. Metrics may omit earlier activity."}
+          " Recent scores and reviews shown. Streaks include all retained activity."}
       </div>
       {action ? (
         <aside className="next tools">
@@ -254,9 +273,8 @@ function Overview({ d, file }) {
             {action[3]}
           </div>
           <Link to={action[1]}>Start</Link>
-          <button onClick={() => dismiss([...hidden, action[0]])}>
-            Dismiss
-          </button>
+          <button onClick={() => mark("done")}>Done</button>
+          <button onClick={() => mark("dismissed")}>Dismiss</button>
         </aside>
       ) : (
         <p className="next">
@@ -432,6 +450,14 @@ function Cards({ file, d, card }) {
                 : "First review"}
             </small>
             <h2>{c.question}</h2>
+            <label>
+              Short answer for self-review (optional, ungraded)
+              <textarea
+                key={c._id + "-" + c.state?.version}
+                maxLength={1500}
+                readOnly={open}
+              />
+            </label>
             {!open ? (
               <button className="primary" onClick={() => reveal(true)}>
                 Reveal answer
@@ -560,6 +586,13 @@ function Create({ file, doc, d, exam }) {
         {exam && (
           <>
             <label>
+              Question format
+              <select name="format">
+                <option value="mcq">Multiple choice</option>
+                <option value="boolean">True or false</option>
+              </select>
+            </label>
+            <label>
               Mode
               <select name="mode">
                 <option>Practice</option>
@@ -615,6 +648,12 @@ function Create({ file, doc, d, exam }) {
                     <summary>
                       {n.title} · {n.language}
                       {n.partial ? " · Partial coverage" : ""}
+                      {!!n.skipped?.length && (
+                        <span>
+                          {" "}
+                          · Pages without citations {n.skipped.join(", ")}
+                        </span>
+                      )}
                     </summary>
                     {n.sections.map((s, i) => (
                       <article key={i}>

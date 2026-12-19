@@ -3,7 +3,13 @@ import mongoose from "mongoose";
 import { z } from "zod";
 import { protect } from "../middleware/authMiddleware.js";
 import { route, id, page, name } from "./workspace.js";
-import { Preferences, Review, Schedule, Note } from "../models/Study.js";
+import {
+  Decision,
+  Preferences,
+  Review,
+  Schedule,
+  Note,
+} from "../models/Study.js";
 import Upload from "../models/Upload.js";
 import Quiz from "../models/QuizResult.js";
 import { localDay, schedule, streaks, topics } from "../services/learning.js";
@@ -60,31 +66,93 @@ r.put(
     }),
   ),
 );
+r.put(
+  "/decisions",
+  route(async ({ body }, user) => {
+    const { file, key, state } = z
+      .strictObject({
+        file: id,
+        key: z.string().min(1).max(180),
+        state: z.enum(["done", "dismissed"]),
+      })
+      .parse(body);
+    return mongoose.connection.transaction(async (session) => {
+      if (
+        !(
+          await Upload.updateOne(
+            { _id: file, user },
+            { $inc: { chatRevision: 1 } },
+            { session, timestamps: false },
+          )
+        ).matchedCount
+      )
+        return null;
+      return Decision.findOneAndUpdate(
+        { user, file, key },
+        { state },
+        { ...after, upsert: true, session },
+      );
+    });
+  }),
+);
+async function calendar(user, zone) {
+  const owner = new mongoose.Types.ObjectId(String(user));
+  return Quiz.aggregate([
+    {
+      $match: { user: owner, state: "graded", submittedAt: { $type: "date" } },
+    },
+    { $project: { at: "$submittedAt" } },
+    {
+      $unionWith: {
+        coll: Review.collection.name,
+        pipeline: [
+          { $match: { user: owner, reviewedAt: { $type: "date" } } },
+          { $project: { at: "$reviewedAt" } },
+        ],
+      },
+    },
+    {
+      $group: {
+        _id: {
+          $dateToString: { date: "$at", timezone: zone, format: "%Y-%m-%d" },
+        },
+        count: { $sum: 1 },
+      },
+    },
+  ]).option({ maxTimeMS: 3000 });
+}
 r.get(
   "/dashboard",
   route(async (req, user) => {
     const { zone, language, goal } = await pref(user),
       today = localDay(new Date(), zone);
-    const [attempts, events, cards, pending] = await Promise.all([
-      Quiz.find({ user, state: "graded", submittedAt: { $exists: true } })
-        .select(
-          "state file score total submittedAt mode questions.topic questions.source.page questions.source.excerpt questions.answer answers.option",
-        )
-        .sort({ submittedAt: -1 })
-        .limit(100)
-        .lean(),
-      Review.find({ user })
-        .select("file reviewedAt outcome")
-        .sort({ reviewedAt: -1 })
-        .limit(500)
-        .lean(),
-      Schedule.find({ user }).sort({ due: 1, _id: 1 }).limit(50).lean(),
-      Quiz.find({ user, state: "pending", mode: { $exists: true } })
-        .select("file mode deadline createdAt")
-        .sort({ createdAt: -1 })
-        .limit(10)
-        .lean(),
-    ]);
+    const [attempts, events, cards, pending, calendarDays, decisions] =
+      await Promise.all([
+        Quiz.find({ user, state: "graded", submittedAt: { $exists: true } })
+          .select(
+            "state file score total submittedAt mode questions.topic questions.source.page questions.source.excerpt questions.answer answers.option",
+          )
+          .sort({ submittedAt: -1 })
+          .limit(100)
+          .lean(),
+        Review.find({ user })
+          .select("file reviewedAt outcome")
+          .sort({ reviewedAt: -1 })
+          .limit(500)
+          .lean(),
+        Schedule.find({ user }).sort({ due: 1, _id: 1 }).limit(50).lean(),
+        Quiz.find({ user, state: "pending", mode: { $exists: true } })
+          .select("file mode deadline createdAt")
+          .sort({ createdAt: -1 })
+          .limit(10)
+          .lean(),
+        calendar(user, zone),
+        Decision.find({ user })
+          .sort({ updatedAt: -1 })
+          .limit(500)
+          .select("file key state")
+          .lean(),
+      ]);
     const activity = [
       ...attempts.map((a) => ({
         file: a.file,
@@ -100,7 +168,7 @@ r.get(
         type: e.outcome,
       })),
     ].sort((a, b) => b.date - a.date);
-    const days = activity.map((a) => localDay(a.date, zone));
+    const days = calendarDays.map((d) => d._id);
     const results = topics(attempts);
     const files = await Upload.find({
       user,
@@ -119,7 +187,8 @@ r.get(
       zone,
       language,
       goal,
-      completed: days.filter((d) => d === today).length,
+      decisions,
+      completed: calendarDays.find((d) => d._id === today)?.count || 0,
       streak: streaks(days, today),
       topics: results.slice(0, 100),
       cards,
@@ -227,7 +296,7 @@ r.get(
       Note,
       user,
       { page: page.parse(query.page), limit: 10 },
-      "title file sections language partial createdAt",
+      "title file sections language partial skipped createdAt",
       query.file ? { file: id.parse(query.file) } : {},
     ),
   ),
@@ -247,6 +316,7 @@ const config = {
 };
 const exam = z.strictObject({
   ...config,
+  format: z.enum(["mcq", "boolean"]).default("mcq"),
   difficulty: z.enum(["easy", "moderate", "hard"]),
   count: z.int().min(1).max(10),
   minutes: z.int().min(0).max(180),
@@ -301,7 +371,10 @@ async function create(req, user, isExam) {
       x.count +
       " distinct " +
       x.difficulty +
-      " MCQs. Each item needs question, options (2-4 unique strings), answer (exact option) and explanation (why correct, discuss alternatives only where supported)."
+      (x.format === "boolean"
+        ? ' true/false statements. Use exactly ["True","False"] as options.'
+        : " MCQs.") +
+      " Each item needs question, options (2-4 unique strings), answer (exact option) and explanation (why correct, discuss alternatives only where supported)."
     : "Make concise revision notes. Each item needs text covering a definition, concept, worked example, formula or revision point present in its source. Cover each supplied source if possible.";
   const system =
     task +
@@ -361,6 +434,14 @@ async function create(req, user, isExam) {
     )
       return null;
     if (isExam) {
+      if (
+        x.format === "boolean" &&
+        raw.some(
+          (q) =>
+            JSON.stringify(q.options) !== JSON.stringify(["True", "False"]),
+        )
+      )
+        conflict();
       if (list.length !== x.count) conflict();
       const items = attachSources(validateQuizItems(raw), raw, rows).map(
         (q, i) => ({ ...q, topic, explanation: list[i].explanation }),
@@ -384,14 +465,22 @@ async function create(req, user, isExam) {
       if (s.quote.trim().length < 8 || !row?.text.includes(s.quote)) conflict();
       return { page: row.page, excerpt: s.quote, text: s.text };
     });
+    const skipped = (d.pages || [])
+      .map((p) => p.number)
+      .filter(
+        (p) => p >= x.from && p <= x.to && !sections.some((s) => s.page === p),
+      );
     const partial =
+      skipped.length > 0 ||
       d.processing?.state !== "complete" ||
       pool.length > count ||
       pool.some((s) => s.text.length > cap) ||
       new Set(list.map((s) => s.source)).size < count;
     return Note.findOneAndUpdate(
       { user, file, key },
-      { $setOnInsert: { sections, title: x.title, language, partial } },
+      {
+        $setOnInsert: { sections, title: x.title, language, partial, skipped },
+      },
       { ...after, upsert: true, session },
     );
   });

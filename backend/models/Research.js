@@ -27,4 +27,10 @@ schema.index({ active: 1 }, { unique: true, sparse: true });
 schema.index({ user: 1, createdAt: -1, _id: -1 });
 schema.index({ user: 1, files: 1 });
 schema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+const usageSchema = new Schema(
+  { _id: String, count: Number, expiresAt: Date },
+  { autoIndex: false },
+);
+usageSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+export const ResearchUsage = mongoose.model("ResearchUsage", usageSchema);
 export default mongoose.model("Research", schema);

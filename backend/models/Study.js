@@ -42,7 +42,13 @@ export const Note = model(
     language: String,
     sections: [{ text: String, page: Number, excerpt: String }],
     partial: Boolean,
+    skipped: [Number],
   },
   [[{ user: 1, file: 1, key: 1 }, true], [{ user: 1, createdAt: -1 }]],
 );
-export const studyModels = [Schedule, Review, Note];
+export const Decision = model(
+  "StudyDecision",
+  { file: O, key: String, state: String },
+  [[{ user: 1, file: 1, key: 1 }, true], [{ user: 1, updatedAt: -1 }]],
+);
+export const studyModels = [Decision, Schedule, Review, Note];

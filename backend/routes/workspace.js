@@ -28,6 +28,7 @@ export const route = (fn) => async (req, res, next) => {
   } catch (e) {
     if (e instanceof z.ZodError) return res.sendStatus(400);
     if (e.code === 11000 || e.statusCode === 409) return res.sendStatus(409);
+    if(e.statusCode===429)return res.sendStatus(429);
     if (e.statusCode === 404) return res.sendStatus(404);
     next(e);
   }
