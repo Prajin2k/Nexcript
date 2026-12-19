@@ -1,3 +1,4 @@
+import MoreDocuments from "../components/MoreDocuments";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import API, { fetchAuthenticatedFileBlobUrl, fetchHistory } from "../services/api";
 import { BrandLoader } from "../components/BrandLogo";
@@ -104,14 +105,7 @@ const deleteFile = async (id) => {
   try {
     await API.delete(`/history/${id}`);
 
-    // REMOVE FROM UI
-
-    setFiles((prev) =>
-      prev.filter(
-        (file) => file._id !== id
-      )
-    );
-
+    setFiles(await fetchHistory({force:true}));
     toast.success("File Deleted");
 
   } catch {
@@ -235,13 +229,14 @@ const filteredFiles = useMemo(() => {
  color: "var(--nx-muted)",
 }}>
 
-  Total Files:
+  {search ? "Matches in loaded files:" : "Total Files:"}
   {" "}
-  {filteredFiles.length}
+  {search ? filteredFiles.length : files.total ?? files.length}
 
 </p>
       </div>
 
+      <MoreDocuments items={files} setItems={setFiles}/>
       {loading ? (
 
         <div className="row" aria-busy="true" aria-label="Loading your files">

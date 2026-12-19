@@ -1,0 +1,32 @@
+import mongoose from "mongoose";
+const { Schema } = mongoose;
+const owner = { type: Schema.Types.ObjectId, ref: "User", required: true };
+// One conversation per upload. Its _id doubles as the document reference.
+const conversation = new Schema(
+  { user: owner, count: { type: Number, default: 0 } },
+  { timestamps: true, autoIndex: false },
+);
+conversation.index({ user: 1, updatedAt: -1, _id: -1 });
+const message = new Schema(
+  {
+    conversation: {
+      type: Schema.Types.ObjectId,
+      ref: "Conversation",
+      required: true,
+    },
+    user: owner,
+    position: { type: Number, required: true },
+    sender: { type: String, enum: ["user", "ai"], required: true },
+    text: { type: String, required: true, maxlength: 20000 },
+    requestId: String,
+    createdAt: Date,
+  },
+  { autoIndex: false },
+);
+message.index({ conversation: 1, position: 1 }, { unique: true });
+message.index(
+  { conversation: 1, requestId: 1 },
+  { unique: true, partialFilterExpression: { requestId: { $type: "string" } } },
+);
+export const Conversation = mongoose.model("Conversation", conversation);
+export const Message = mongoose.model("Message", message);

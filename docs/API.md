@@ -35,7 +35,7 @@ Rate limit: `25` requests / 15 min.
 
 ## Document Upload & File Access (`/api/upload`)
 
-Rate limit: `20` requests / 15 min.
+Upload writes allow 20 requests and reads allow 100 per 15 minutes.
 
 ### `POST /api/upload/pdf`
 - **Purpose:** Upload a PDF, PNG, JPG, or JPEG (`<= 10 MB`), validate extension & magic bytes, extract text (`PDF.js` or `Tesseract OCR`), store binary in GridFS (or local), and create an `Upload` record.
@@ -62,9 +62,9 @@ Rate limit: `20` requests / 15 min.
 ## History & File Management (`/api/history`)
 
 ### `GET /api/history`
-- **Purpose:** List the authenticated user's uploaded documents sorted newest-first (excludes `extractedText` via `.select("-extractedText")` and uses `.lean()`).
+- **Purpose:** List the authenticated user's uploaded documents sorted newest-first (lightweight metadata projection).
 - **Auth:** Required (`Bearer` JWT).
-- **Query Params (optional):** `page` (`>= 1`), `limit` (`1..100`, default `20`). When omitted, returns the full metadata array for backward compatibility.
+- **Query Params (optional):** `page` (`>= 1`), `limit` (`1..100`, default `20`). Defaults to page one. See pagination below.
 - **Responses:** `200` array of upload metadata objects.
 
 ### `DELETE /api/history/:id`
@@ -81,7 +81,7 @@ Rate limit: `40` requests / 15 min.
 ### `POST /api/ai/summary/:id`
 - **Purpose:** Return cached `upload.summary` or generate a new chunked summary via Groq and persist it.
 - **Auth:** Required (`Bearer` JWT + ownership check).
-- **Responses:** `200` `{ summary }`; `400` no readable text; `429` AI rate limit; `504` AI timeout.
+- **Responses:** `200` `{ summary, summaryStatus, processing, warning }`; `400` no readable text; `429` AI rate limit; `504` AI timeout.
 
 ### `POST /api/ai/translate`
 - **Purpose:** Translate summary text into an allowlisted target language via Groq.
@@ -96,7 +96,7 @@ Rate limit: `40` requests / 15 min.
 Rate limit: `40` requests / 15 min.
 
 ### `GET /api/chat/:id`
-- **Purpose:** Retrieve persisted conversation messages for an owned document (`Chat.findOne(...).select("messages").lean()`).
+- **Purpose:** Retrieve persisted conversation messages for an owned document in chronological pages.
 - **Auth:** Required (`Bearer` JWT + ownership check).
 - **Responses:** `200` array of `{ sender, text }` messages (empty array if no chat yet).
 
@@ -114,12 +114,12 @@ Rate limit: `40` requests / 15 min.
 - **Purpose:** Generate a 5-question MCQ quiz from the owned document (`aiLimiter`).
 - **Auth:** Required (`Bearer` JWT + ownership check).
 - **Query Params:** `?difficulty=easy|moderate|hard`.
-- **Responses:** `200` `{ difficulty, quiz: [...] }`.
+- **Responses:** `200` `{ difficulty, attemptId, quiz: [{ id, question, options }], warning }`.
 
 ### `POST /api/quiz-results/save`
-- **Purpose:** Validate and persist a completed quiz score (`score`, `total`, `percentage`, `fileId`) in `QuizResult`.
+- **Purpose:** Submit `{ fileId, attemptId, answers: [{id, option}] }` in question order. The server calculates the score. Legacy `{fileId, score, total}` submissions are explicitly unverified.
 - **Auth:** Required (`Bearer` JWT).
-- **Responses:** `201` saved `QuizResult`.
+- **Responses:** `201` graded result with correctAnswers after submission, or an unverified legacy result.
 
 ### `POST /api/quiz-automation/result`
 - **Purpose:** Authenticated placeholder route (external webhook removed; returns `200` disabled notice).
@@ -129,3 +129,22 @@ Rate limit: `40` requests / 15 min.
 - **Purpose:** Return cached `upload.flashcards` or generate and persist a 10-card deck via Groq (`aiLimiter`).
 - **Auth:** Required (`Bearer` JWT + ownership check).
 - **Responses:** `200` `{ flashcards: [...] }`.
+
+## V2 authenticated routes and pagination
+
+All paths below start with /api. Collection responses remain arrays. Supply page (default 1) and limit (default 20, maximum 100). X-Page, X-Page-Size and X-Total-Count describe the result. Documents and results sort newest first with an ID tie-breaker. Chat messages sort by ascending position. See [V2 operations](V2.md) for release requirements, failure codes and rate limits.
+
+| Method | Path | Contract |
+| --- | --- | --- |
+| POST | /auth/logout | Revoke the current bearer token, return 204 |
+| GET | /documents | Metadata page, also available at /history |
+| GET | /documents/:id | Owned metadata |
+| GET | /documents/:id/content | Extracted text, notes, summary and processing metadata |
+| GET | /documents/:id/status | Processing and summary status, unknown for old records |
+| GET | /documents/:id/preview | Authenticated preview, download=1 for attachment |
+| PATCH | /documents/:id | Only title, up to 255 characters |
+| DELETE | /documents/:id | Same cascade as DELETE /history/:id |
+| GET | /conversations | New and migrated conversation metadata by last activity |
+| GET | /quiz-results | Submitted results without private answer data |
+
+GET /chat/:id uses the same page parameters. POST /chat/:id accepts an optional UUID requestId for retry deduplication. Translation accepts up to 10,000 characters. AI responses can include a warning about incomplete context.

@@ -51,13 +51,25 @@ const uploadSchema = new mongoose.Schema(
       required: true,
     },
 
+    chatRevision: Number,
     processing: {
-      state: {type:String, enum:["complete","partial","empty","unknown"]},
-      startedAt:Date, finishedAt:Date, ocr:Boolean, totalPages:Number, processedPages:Number,
-      skippedPages:Number, failedPages:Number, characters:Number, coverage:Number,
-      truncated:Boolean, warnings:{type:[String],default:undefined}
+      state: {
+        type: String,
+        enum: ["complete", "partial", "empty", "unknown"],
+      },
+      startedAt: Date,
+      finishedAt: Date,
+      ocr: Boolean,
+      totalPages: Number,
+      processedPages: Number,
+      skippedPages: Number,
+      failedPages: Number,
+      characters: Number,
+      coverage: Number,
+      truncated: Boolean,
+      warnings: { type: [String], default: undefined },
     },
-    summaryStatus: {type:String, enum:["complete","partial","unknown"]},
+    summaryStatus: { type: String, enum: ["complete", "partial", "unknown"] },
     summary: {
       type: String,
       default: "",
@@ -79,7 +91,7 @@ const uploadSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 // Compound index for fast per-user listing sorted by newest first

@@ -1,3 +1,4 @@
+import {toast} from "react-toastify";
 import axios from "axios";
 
 const resolveApiBaseUrl = () => {
@@ -67,7 +68,7 @@ API.interceptors.request.use(
 API.interceptors.response.use(
   (response) => {
     if (response.data?.warning && /^\/(quiz|chat|flashcards)\//.test(response.config.url)) {
-      import("react-toastify").then(({toast}) => toast.info(response.data.warning));
+      toast.info(response.data.warning);
     }
     return response;
   },
@@ -78,7 +79,7 @@ API.interceptors.response.use(
       requestUrl.includes("/auth/login") ||
       requestUrl.includes("/auth/register");
 
-    if (status === 401 && !isAuthAttempt) {
+    if (status === 401 && !isAuthAttempt && error.config?.headers?.Authorization === "Bearer " + localStorage.getItem("token")) {
       clearApiCache();
       localStorage.removeItem("token");
       localStorage.removeItem("userInfo");
@@ -117,6 +118,8 @@ export const fetchHistory = async ({ force = false, signal } = {}) => {
 
   const reqPromise = API.get("/history", { signal })
     .then((res) => {
+      const total = Number(res.headers["x-total-count"] ?? res.data.length);
+      Object.assign(res.data,{total,nextPage:res.data.length<total?2:null});
       if (responseCache.size >= MAX_CACHE_ENTRIES) {
         const oldestKey = responseCache.keys().next().value;
         responseCache.delete(oldestKey);

@@ -19,7 +19,7 @@ flowchart TB
     end
 
     Render --> API
-    API -->|"Mongoose 9"| Atlas[("MongoDB Atlas\nUsers, Uploads, Chats, QuizResults")]
+    API -->|"Mongoose 9"| Atlas[("MongoDB Atlas\nUsers, Uploads, Conversations, Messages, QuizResults")]
     API -->|"GridFSBucket"| GridFS[("MongoDB GridFS\nPrivate File Binary Chunks")]
     AI -->|"OpenAI-Compatible SDK"| Groq["Groq Cloud LLM"]
 ```
@@ -60,7 +60,7 @@ Nexcript uses **contextual LLM processing** via the Groq OpenAI-compatible SDK (
 
 ### AI Summarization (`POST /api/ai/summary/:id`)
 1. Authenticates user (`protect`) and verifies document ownership (`findOwnedUpload`).
-2. Returns cached `upload.summary` immediately if already generated.
+2. Returns cached `upload.summary` unless flagged partial.
 3. Otherwise splits `upload.extractedText` into bounded chunks (`chunkService.js`), sanitizes untrusted document text (`sanitizePromptText`, 7,000 chars per call), and calls `generateAISummary` through `aiSemaphore` with retry/timeout (`withRetryAndTimeout`, 30s timeout, 2 retries).
 4. Combines chunk summaries when needed, persists `upload.summary`, and returns the Markdown summary.
 
@@ -68,7 +68,7 @@ Nexcript uses **contextual LLM processing** via the Groq OpenAI-compatible SDK (
 1. Verifies JWT and ownership (`findOwnedUpload`).
 2. Sanitizes `upload.extractedText` (bounded to `18,000` characters) and detects whether the user's question is resume/career-related or general research.
 3. Sends system instructions + delimited untrusted document text + user question to Groq under `aiSemaphore`.
-4. Atomically appends the `user` and `ai` messages to the `Chat` document (`findOneAndUpdate` with `upsert: true` and duplicate-key retry fallback).
+4. Store a pair of messages and advance the conversation count in one MongoDB transaction. See [V2 operations](V2.md) for migration, indexes, tracing and rollback.
 
 ### Quiz & Flashcard Generation (`GET /api/quiz/:id`, `GET /api/flashcards/:id`)
 - **Quizzes:** Supports `difficulty` (`easy`, `moderate`, `hard`), prompts Groq for structured 5-question MCQ JSON, parses/validates the JSON (`aiHelpers`), and returns questions. Scores are saved via `POST /api/quiz-results/save` into `QuizResult`.
@@ -83,7 +83,9 @@ Nexcript uses **contextual LLM processing** via the Groq OpenAI-compatible SDK (
 erDiagram
     USER ||--o{ UPLOAD : owns
     USER ||--o{ QUIZ_RESULT : submits
-    UPLOAD ||--o| CHAT : has
+    UPLOAD ||--o{ CHAT : legacy
+    UPLOAD ||--o| CONVERSATION : has
+    CONVERSATION ||--o{ MESSAGE : contains
     UPLOAD ||--o{ QUIZ_RESULT : evaluated_on
     UPLOAD ||--o| GRIDFS_FILE : stored_in
 
@@ -105,6 +107,8 @@ erDiagram
         number sizeBytes
         string fileType
         string extractedText
+        object processing
+        string summaryStatus
         string summary
         array flashcards
     }
@@ -117,6 +121,7 @@ erDiagram
         ObjectId _id
         ObjectId user
         ObjectId file
+        string state
         number score
         number total
         number percentage
@@ -130,7 +135,7 @@ erDiagram
 ```
 
 - **Why GridFS:** Ephemeral container filesystems (such as Render) lose local disk uploads across deploys/restarts. Storing binaries in MongoDB GridFS (`STORAGE_BACKEND=gridfs`) keeps files persistent and streams them through authenticated `GET /api/upload/file/:id` responses (never via public `/uploads`).
-- **Deletion Cleanup (`DELETE /api/history/:id`):** Verifies ownership, deletes the GridFS object (or legacy local file), and runs `Promise.all` to delete associated `Chat`, `QuizResult`, and `Upload` records.
+- **Deletion cleanup** removes related database records in one transaction, then removes the binary.
 
 ---
 
@@ -140,7 +145,7 @@ Implemented in [frontend/src/services/api.js](file:///d:/Project/Nexcript/fronte
 - **What Is Cached:** `GET /history` metadata list via `fetchHistory({ force, signal })`.
 - **Cache Key & Isolation:** Keyed by `${token}:${"/history"}` so switching users or logging out never leaks cached data across accounts.
 - **Bounded TTL & Size:** `30,000 ms` TTL and `MAX_CACHE_ENTRIES = 20` (evicts oldest entry when full).
-- **In-Flight Deduplication:** Concurrent mounts (e.g., `Dashboard`, `FilesPage`, `SelectFilePage`, `PreviewPage`) share a single `inFlightGets` Promise instead of firing duplicate requests.
+- **In-Flight Deduplication:** Concurrent mounts (e.g., `Dashboard`, `FilesPage`, `SelectFilePage`) share a single `inFlightGets` Promise instead of firing duplicate requests.
 - **Invalidation & Failure Handling:** Automatically clears cache and in-flight map on any non-`GET` mutation (`POST`, `PUT`, `PATCH`, `DELETE`), on `401` responses, and on `logoutHandler` (`clearApiCache()`). Failed requests remove the `inFlightGets` entry in `finally` so retries succeed cleanly.
 
 ---

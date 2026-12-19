@@ -1,0 +1,139 @@
+import mongoose from "mongoose";
+import QuizResult from "../models/QuizResult.js";
+import Chat from "../models/Chat.js";
+import Upload from "../models/Upload.js";
+import { Conversation, Message } from "../models/Conversation.js";
+import { bounds } from "./pagination.js";
+
+function legacy(fileId) {
+  return [
+    { $match: { fileId } },
+    { $sort: { createdAt: 1, _id: 1 } },
+    { $unwind: "$messages" },
+    { $replaceWith: "$messages" },
+  ];
+}
+
+// Serialize migration, appends and deletion on the owned upload. Never call the provider in a transaction.
+export async function writeConversation(upload, turn) {
+  const { _id, user } = upload;
+  return mongoose.connection.transaction(async (session) => {
+    const lock = await Upload.updateOne(
+      { _id, user },
+      { $inc: { chatRevision: 1 } },
+      { session, timestamps: false },
+    );
+    if (!lock.matchedCount)
+      throw Object.assign(new Error("Document not found."), {
+        statusCode: 404,
+      });
+    let thread = await Conversation.findOne({ _id, user }, null, { session });
+    const fresh = !thread;
+    if (!thread) {
+      thread = new Conversation({ _id, user, createdAt: upload.createdAt });
+      const stream = Chat.aggregate(legacy(_id))
+        .session(session)
+        .cursor({ batchSize: 100 });
+      let batch = [];
+      for await (const { sender, text } of stream) {
+        batch.push({
+          conversation: _id,
+          user,
+          sender,
+          text,
+          position: thread.count++,
+        });
+        if (batch.length === 100) {
+          await Message.insertMany(batch, { session });
+          batch = [];
+        }
+      }
+      if (batch.length) await Message.insertMany(batch, { session });
+    }
+    if (turn) {
+      const { question, answer, requestId } = turn;
+      if (requestId) {
+        const old = await Message.findOne(
+          { conversation: _id, user, requestId },
+          null,
+          { session },
+        );
+        if (old) {
+          const prior = await Message.findOne(
+            { conversation: _id, user, position: old.position - 1 },
+            null,
+            { session },
+          );
+          if (prior?.text !== question)
+            throw Object.assign(new Error("Conflicting request."), {
+              statusCode: 409,
+            });
+          return old.text;
+        }
+      }
+      const common = { conversation: _id, user, createdAt: new Date() };
+      await Message.insertMany(
+        [
+          {
+            ...common,
+            sender: "user",
+            text: question,
+            position: thread.count++,
+          },
+          {
+            ...common,
+            sender: "ai",
+            text: answer,
+            position: thread.count++,
+            requestId,
+          },
+        ],
+        { session },
+      );
+    }
+    if (fresh || turn) await thread.save({ session });
+    return turn ? turn.answer : fresh;
+  });
+}
+export async function readMessages(upload, input) {
+  const { _id, user } = upload;
+  const { offset, limit } = bounds(input);
+  const thread = await Conversation.findOne({ _id, user }).lean();
+  if (thread) {
+    const items = await Message.find({
+      conversation: _id,
+      user,
+      position: { $gte: offset, $lt: offset + limit },
+    })
+      .select("sender text createdAt")
+      .sort({ position: 1 })
+      .limit(limit)
+      .lean();
+    return { items, total: thread.count };
+  }
+  const [result] = await Chat.aggregate([
+    ...legacy(_id),
+    {
+      $facet: {
+        items: [
+          { $skip: offset },
+          { $limit: limit },
+          { $project: { sender: 1, text: 1 } },
+        ],
+        count: [{ $count: "n" }],
+      },
+    },
+  ]);
+  return { items: result.items, total: result.count[0]?.n ?? 0 };
+}
+export async function deleteRecords(upload) {
+  const { _id, user } = upload;
+  await mongoose.connection.transaction(async (session) => {
+    const removed = await Upload.deleteOne({ _id, user }, { session });
+    if (!removed.deletedCount) throw new Error("Document no longer available");
+    await Message.deleteMany({ conversation: _id, user }, { session });
+    await Conversation.deleteOne({ _id, user }, { session });
+    await Chat.deleteMany({ fileId: _id }, { session });
+    await QuizResult.deleteMany({ file: _id, user }, { session });
+  });
+}

@@ -28,11 +28,11 @@ const errorHandler = (err, req, res, next) => {
   const statusCode = err.statusCode || err.status || 500;
 
   if (env.NODE_ENV !== "test") {
-    console.error(`[${req.method} ${req.originalUrl}] Error:`, err.message);
+    res.locals.failure="middleware";
   }
 
   const safeMessage =
-    statusCode >= 500 && env.NODE_ENV === "production"
+    statusCode >= 500
       ? "Internal Server Error"
       : err.message || "Server Error";
 

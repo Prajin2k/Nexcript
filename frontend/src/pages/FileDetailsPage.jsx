@@ -27,10 +27,9 @@ function FileDetailsPage() {
       try {
         setLoading(true);
         setError("");
-        const response = await API.get("/history");
-        const list = Array.isArray(response.data) ? response.data : [];
-        const selectedFile = list.find((item) => item._id === id) || null;
-        setFile(selectedFile);
+        if(!/^[a-f0-9]{24}$/i.test(id)) {setFile(null);return;}
+        const {data}=await API.get(`/documents/${id}`);
+        setFile(data);
       } catch (err) {
         const msg = err.response?.data?.message || "Failed to load file details";
         setError(msg);

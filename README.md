@@ -98,7 +98,7 @@ flowchart TB
     end
 
     Render --> API
-    API -->|"Mongoose 9"| Atlas[("MongoDB Atlas\nUsers, Uploads, Chats, QuizResults")]
+    API -->|"Mongoose 9"| Atlas[("MongoDB Atlas\nUsers, Uploads, Conversations, Messages, QuizResults")]
     API -->|"GridFSBucket"| GridFS[("MongoDB GridFS\nPrivate File Storage")]
     AI -->|"OpenAI SDK"| Groq["Groq Cloud LLM"]
 ```
@@ -147,11 +147,11 @@ Nexcript/
 │   ├── config/          # Env validation, MongoDB & Groq client config
 │   ├── controllers/     # Auth, upload, history, AI, translation, quiz, flashcard, chat
 │   ├── middleware/      # JWT protect, Multer upload, centralized error handler
-│   ├── models/          # User, Upload, Chat, QuizResult
+│   ├── models/          # User, Upload, Chat, Conversation, Message, QuizResult
 │   ├── routes/          # Express API routes
 │   ├── scripts/         # GridFS migration, duplicate-chat & index checks
 │   ├── services/        # GridFS storage, AI, PDF.js, Tesseract OCR, chunking
-│   ├── tests/           # Backend unit, security, PDF.js & OCR test suites (42 tests)
+│   ├── tests/           # Backend unit, security, PDF.js & OCR test suites
 │   ├── utils/           # Authz, safePath, fileValidation, aiHelpers, concurrency
 │   └── server.js        # Express app, Helmet, CORS, rate limiters, health/ready
 ├── frontend/
@@ -164,7 +164,7 @@ Nexcript/
 │   │   ├── routes/      # AppRoutes (lazy-loaded protected routes)
 │   │   ├── services/    # Axios client, per-user history cache, authService
 │   │   └── styles/      # theme.css, brand.css, landing.css, auth.css
-│   ├── tests/           # Playwright E2E & landing page tests (6 tests)
+│   ├── tests/           # Playwright E2E & landing page tests
 │   └── vercel.json      # X-Robots-Tag noindex headers & /app.html rewrites
 ├── docs/
 │   ├── assets/          # Official Neural N SVG logo
@@ -181,7 +181,7 @@ Nexcript/
 
 ### Prerequisites
 - **Node.js** `>=22.13.0` and **npm**
-- **MongoDB Atlas** cluster (or local MongoDB instance)
+- **MongoDB Atlas** cluster (or local MongoDB replica set)
 - **Groq API key**
 
 ### 1. Clone & Install
@@ -235,15 +235,19 @@ npm run dev
 
 ---
 
+## V2 backend changes
+
+Read the [release and migration guide](docs/V2.md) and [API reference](docs/API.md) before upgrading. Chat writes and cascading deletion require a replica set. The coordinated client update enables private quiz answers, signed-in session revocation and paginated document lists.
+
 ## Testing & Quality Assurance
 
 | Check | Command | Scope & Notes | Result |
 | :--- | :--- | :--- | :--- |
-| **Backend Unit & Security** | `cd backend; npm test` | 11 suites (auth, IDOR, AI helpers, PDF.js single/multi/scanned/0-byte/corrupt, Tesseract corrupt JPEG, path traversal) with mocked DB/AI | **42/42 passed** |
+| **Backend Unit & Security** | `cd backend; npm test` | 11 suites (auth, IDOR, AI helpers, PDF.js single/multi/scanned/0-byte/corrupt, Tesseract corrupt JPEG, path traversal) with mocked DB/AI | **52/52 passed** |
 | **Frontend Lint** | `cd frontend; npm run lint` | ESLint across `frontend/src` | **Passed** |
 | **Frontend Build & Prerender** | `cd frontend; npm run build` | Vite production bundle + `scripts/prerender.mjs` (`dist/index.html` + `dist/app.html`) | **Passed** |
-| **Playwright E2E & Landing** | `cd frontend; npm run test:e2e` | Mocked `/api/**` E2E + public landing page + `robots` metadata checks | **6/6 passed** |
-| **Local Live DB/Groq Integration** | `node server.js` | Real MongoDB + Groq end-to-end | **Blocked locally** (local `backend/.env` `MONGO_URI` contains an unencoded `@` in credentials) |
+| **Playwright E2E & Landing** | `cd frontend; npm run test:e2e` | Mocked `/api/**` E2E + public landing page + `robots` metadata checks | **7/7 passed** |
+| **Replica set integration** | `cd backend; npm run test:integration` | Isolated MongoDB, real GridFS and simulated provider | **Passed** |
 
 ---
 

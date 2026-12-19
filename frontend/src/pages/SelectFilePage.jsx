@@ -1,3 +1,4 @@
+import MoreDocuments from "../components/MoreDocuments";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { useNavigate, useParams } from "react-router-dom";
@@ -95,6 +96,7 @@ function SelectFilePage() {
         Select File for {normalizedFeature.toUpperCase()}
       </h2>
 
+      <MoreDocuments items={files} setItems={setFiles}/>
       {loading ? (
         <BrandLoader label="Loading your documents..." minHeight="40vh" />
       ) : error ? (

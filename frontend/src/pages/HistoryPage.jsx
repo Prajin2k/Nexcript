@@ -1,7 +1,8 @@
+import MoreDocuments from "../components/MoreDocuments";
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { Link } from "react-router-dom";
-import API from "../services/api";
+import {fetchHistory} from "../services/api";
 
 function HistoryPage() {
   const [pdfs, setPdfs] = useState([]);
@@ -11,8 +12,8 @@ function HistoryPage() {
 
     const fetchPDFs = async () => {
       try {
-        const response = await API.get("/history");
-        if (active) setPdfs(response.data);
+        const response = await fetchHistory();
+        if (active) setPdfs(response);
       } catch {
         if (active) toast.error("Failed to load history");
       }
@@ -28,6 +29,7 @@ function HistoryPage() {
   return (
     <div>
       <h1 className="mb-4">Uploaded PDFs</h1>
+      <MoreDocuments items={pdfs} setItems={setPdfs}/>
       <div className="row">
         {pdfs.map((pdf) => (
           <div className="col-md-4 mb-4" key={pdf._id}>

@@ -43,7 +43,7 @@ export async function submitAttempt(user, file, _id, answers) {
   const saved = await QuizResult.findOneAndUpdate(
     { ...key, state: "pending" },
     { $set: { ...result, state: "graded", submittedAt: new Date(), answers } },
-    { new: true },
+    { returnDocument: "after" },
   );
   const record =
     saved ||

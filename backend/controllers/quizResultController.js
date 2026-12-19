@@ -1,5 +1,5 @@
-import {submitAttempt} from "../services/assessment.js";
-import {isValidObjectId} from "../utils/authz.js";
+import { submitAttempt } from "../services/assessment.js";
+import { isValidObjectId } from "../utils/authz.js";
 import QuizResult from "../models/QuizResult.js";
 import { findOwnedUpload } from "../utils/authz.js";
 
@@ -7,13 +7,26 @@ export const saveQuizResult = async (req, res) => {
   try {
     const { fileId, score, total, attemptId, answers } = req.body || {};
     if (attemptId !== undefined || answers !== undefined) {
-      if (!isValidObjectId(attemptId) || score !== undefined || total !== undefined)
-        return res.status(400).json({message:"Invalid attempt."});
-      const upload = await findOwnedUpload(fileId,req.user._id,res);
+      if (
+        !isValidObjectId(attemptId) ||
+        score !== undefined ||
+        total !== undefined
+      )
+        return res.status(400).json({ message: "Invalid attempt." });
+      const upload = await findOwnedUpload(fileId, req.user._id, res, "_id");
       if (!upload) return;
-      const result = await submitAttempt(req.user._id,upload._id,attemptId,answers);
-      if (result === null) return res.status(404).json({message:"Attempt not found."});
-      if (!result) return res.status(400).json({message:"Invalid or conflicting answers."});
+      const result = await submitAttempt(
+        req.user._id,
+        upload._id,
+        attemptId,
+        answers,
+      );
+      if (result === null)
+        return res.status(404).json({ message: "Attempt not found." });
+      if (!result)
+        return res
+          .status(400)
+          .json({ message: "Invalid or conflicting answers." });
       return res.status(201).json(result);
     }
 
@@ -36,7 +49,7 @@ export const saveQuizResult = async (req, res) => {
       });
     }
 
-    const upload = await findOwnedUpload(fileId, req.user._id, res);
+    const upload = await findOwnedUpload(fileId, req.user._id, res, "_id");
     if (!upload) return;
 
     const percentage = Math.round((score / total) * 100);
@@ -46,7 +59,8 @@ export const saveQuizResult = async (req, res) => {
       file: upload._id,
       score,
       total,
-      state:"unverified", percentage,
+      state: "unverified",
+      percentage,
     });
 
     return res.status(201).json(result);

@@ -62,6 +62,9 @@ setListening] =
 
   // AUTO SCROLL & TIMER REF
   const chatEndRef = useRef(null);
+  const [historyPage,setHistoryPage]=useState(1);
+  const [loadingOlder,setLoadingOlder]=useState(false);
+  const prepending=useRef(false);
   const typingTimerRef = useRef(null);
 
   useEffect(() => {
@@ -80,7 +83,10 @@ setListening] =
         const response = await API.get(`/chat/${id}`, {
           signal: controller.signal,
         });
-        setMessages(Array.isArray(response.data) ? response.data : []);
+        const last=Math.max(1,Math.ceil(Number(response.headers["x-total-count"]||0)/Number(response.headers["x-page-size"]||20)));
+        const {data}=last>1?await API.get(`/chat/${id}`,{params:{page:last},signal:controller.signal}):response;
+        setHistoryPage(last);
+        setMessages(Array.isArray(data)?data:[]);
       } catch (error) {
         if (error?.name !== "CanceledError" && error?.code !== "ERR_CANCELED") {
           toast.error(error.response?.data?.message || "Failed to load chat history");
@@ -93,11 +99,22 @@ setListening] =
   }, [id]);
   useEffect(() => {
 
+    if(prepending.current){prepending.current=false;return;}
     chatEndRef.current?.scrollIntoView({
       behavior: "smooth",
     });
 
   }, [messages]);
+  const older=async()=>{
+    setLoadingOlder(true);
+    try{
+      const {data}=await API.get(`/chat/${id}`,{params:{page:historyPage-1}});
+      prepending.current=true;
+      setMessages(current=>[...data,...current]);
+      setHistoryPage(historyPage-1);
+    }catch{toast.error("Could not load earlier messages.");}
+    finally{setLoadingOlder(false);}
+  };
   const typeMessage = (fullText, messageId) => {
     if (typingTimerRef.current) {
       clearInterval(typingTimerRef.current);
@@ -152,7 +169,7 @@ setListening] =
 
       // API CALL
       const response = await API.post(`/chat/${id}`, {
-        question: askedQuestion,
+        question: askedQuestion, requestId:crypto.randomUUID(),
       });
 
       const answerText = response.data?.answer || "";
@@ -267,6 +284,7 @@ const startListening = () => {
 }}
       >
 
+        {historyPage>1 && <button className="btn btn-outline-primary" disabled={loadingOlder} onClick={older}>Earlier messages</button>}
         {messages.map((msg, index) => (
           <ChatMessageItem key={msg._id || index} msg={msg} />
         ))}

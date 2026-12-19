@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { useNavigate, useParams } from "react-router-dom";
-import { fetchAuthenticatedFileBlobUrl, fetchHistory } from "../services/api";
+import API, { fetchAuthenticatedFileBlobUrl } from "../services/api";
 import { BrandLoader } from "../components/BrandLogo";
 
 function PreviewPage() {
@@ -21,11 +21,7 @@ function PreviewPage() {
 
     const fetchFile = async () => {
       try {
-        const historyData = await fetchHistory({ signal: controller.signal });
-        const selectedFile = (Array.isArray(historyData) ? historyData : []).find(
-          (item) => item._id === id
-        );
-
+        const {data:selectedFile}=await API.get(`/documents/${id}`,{signal:controller.signal});
         if (!active) return;
 
         if (!selectedFile) {

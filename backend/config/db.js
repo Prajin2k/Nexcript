@@ -7,11 +7,11 @@ const connectDB = async () => {
       throw new Error("MONGO_URI is not configured");
     }
 
-    const conn = await mongoose.connect(env.MONGO_URI);
+    await mongoose.connect(env.MONGO_URI, { serverSelectionTimeoutMS: 8000 });
 
-    console.log(`MongoDB Connected: ${conn.connection.host}`);
+    console.log("MongoDB connected");
   } catch (error) {
-    console.error("MongoDB connection failed:", error.message);
+    console.error("MongoDB connection failed");
     process.exit(1);
   }
 };

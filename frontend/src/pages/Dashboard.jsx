@@ -36,7 +36,7 @@ function Dashboard() {
     {
       title: "AI Flashcards",
 
-      count: files.length,
+      count: files.total ?? files.length,
 
       color: "primary",
 
@@ -46,7 +46,7 @@ function Dashboard() {
     {
       title: "AI Summary",
 
-      count: files.length,
+      count: files.total ?? files.length,
 
       color: "success",
 
@@ -56,7 +56,7 @@ function Dashboard() {
     {
       title: "AI Quiz",
 
-      count: files.length,
+      count: files.total ?? files.length,
 
       color: "warning",
 
@@ -66,13 +66,13 @@ function Dashboard() {
     {
       title: "AI Chat",
 
-      count: files.length,
+      count: files.total ?? files.length,
 
       color: "dark",
 
       path: "/select-file/chat",
     },
-  ], [files.length]);
+  ], [files.length, files.total]);
 
   return (
 

@@ -44,6 +44,8 @@ const setupApiMocks = async (page, { emptyFilesInitially = false } = {}) => {
       });
     }
 
+    if(url.endsWith("/api/documents/"+SAMPLE_FILE_ID)) return route.fulfill({json:files[0]});
+    if(url.endsWith("/api/auth/logout")) return route.fulfill({status:204});
     if (url.endsWith("/api/history") && method === "GET") {
       return route.fulfill({
         status: 200,
@@ -90,7 +92,7 @@ const setupApiMocks = async (page, { emptyFilesInitially = false } = {}) => {
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ summary }),
+        body: JSON.stringify({ summary,warning:"Partial summary. Some content was omitted." }),
       });
     }
 
@@ -120,12 +122,12 @@ const setupApiMocks = async (page, { emptyFilesInitially = false } = {}) => {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          difficulty: "hard",
+          attemptId:SAMPLE_FILE_ID, difficulty: "hard",
           quiz: [
             {
               question: "Which engine executes JavaScript in Node.js?",
               options: ["SpiderMonkey", "V8", "JavaScriptCore", "Chakra"],
-              answer: "V8",
+              id:0,
             },
           ],
         }),
@@ -133,6 +135,7 @@ const setupApiMocks = async (page, { emptyFilesInitially = false } = {}) => {
     }
 
     if (url.endsWith("/api/quiz-results/save") && method === "POST") {
+      expect(route.request().postDataJSON()).toEqual({fileId:SAMPLE_FILE_ID,attemptId:SAMPLE_FILE_ID,answers:[{id:0,option:"V8"}]});
       return route.fulfill({
         status: 201,
         contentType: "application/json",
@@ -230,6 +233,7 @@ test.describe("Nexcript Production Build E2E Regression Suite", () => {
     await expect(page).toHaveURL(new RegExp(`/summary/${SAMPLE_FILE_ID}`));
     await expect(page.getByText("Node.js runs on V8")).toBeVisible();
 
+    await expect(page.getByText(/Partial summary/)).toBeVisible();
     await page.locator("select").selectOption("French");
     await expect(page.getByText("Node.js fonctionne sur V8")).toBeVisible();
 
@@ -288,4 +292,32 @@ test.describe("Nexcript Production Build E2E Regression Suite", () => {
 
     expect(pageErrors).toEqual([]);
   });
+});
+
+test("registration, upload, preview and temporary session outage",async({page})=>{
+ const root=process.env.E2E_BASE_URL||"http://127.0.0.1:4173";
+ await setupApiMocks(page);
+ await page.goto(root+"/register");
+ for(const [name,value] of Object.entries({name:"Sample Student",email:"student@example.com",password:"Password123!",confirmPassword:"Password123!"})){
+   await page.fill("input[name="+name+"]",value);
+ }
+ await page.click('button[type="submit"]');
+ await expect(page).toHaveURL(/\/login/);
+ await page.fill('input[name="email"]',"student@example.com");
+ await page.fill('input[name="password"]',"Password123!");
+ await page.click('button[type="submit"]');
+ await expect(page).toHaveURL(/\/dashboard/);
+ await page.goto(root+"/upload");
+ await page.locator('input[type=file]').setInputFiles({name:"uploaded-doc.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4")});
+ await page.getByRole("button",{name:"Upload File",exact:true}).click();
+ await expect(page.getByText("uploaded-doc.pdf").first()).toBeVisible();
+ await page.goto(root+"/preview/"+SAMPLE_FILE_ID);
+ await expect(page.getByRole("link",{name:"Open PDF Preview"})).toHaveAttribute("href",/^blob:/);
+ await page.route("**/api/history",route=>route.fulfill({status:503,json:{message:"Session verification unavailable."}}));
+ const outage=page.waitForResponse(response=>response.status()===503);
+ await page.goto(root+"/files");
+ await outage;
+ await expect(page.getByText("Failed to load files").first()).toBeVisible();
+ expect(await page.evaluate(()=>localStorage.getItem("token"))).toBe("mock-jwt-token");
+ await expect(page).toHaveURL(/\/files/);
 });
