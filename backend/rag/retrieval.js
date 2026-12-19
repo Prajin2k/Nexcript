@@ -13,12 +13,23 @@ export const suspicious = (s) =>
   );
 export function rewrite(question, history) {
   if (
-    !/\b(it|that|those|its|previous|again|example|this|they|their|these)\b/i.test(
+    !/\b(it|that|those|its|previous|again|this|they|their|these|them|athu|ithu)\b|^(?:give (?:an? )?example[?.! ]*$|அது|இதன்|அதன்|மேலும்)/i.test(
       question,
     )
   )
     return question;
-  return [...history.slice(-2).map((s) => s.slice(0, 200)), question]
+  return [
+    ...history
+      .slice(-5)
+      .filter(
+        (s) =>
+          !suspicious(s) &&
+          !/^(what about (it|them)|why|how|continue)[?.! ]*$/i.test(s),
+      )
+      .slice(-1)
+      .map((s) => s.slice(0, 200)),
+    question,
+  ]
     .join(" ")
     .slice(-2000);
 }
@@ -90,13 +101,13 @@ export async function retrieve(upload, question, signal, context = {}) {
   if (!context.isolated && rewrite(question, ["context"]) !== question)
     history = (
       await Message.find({
-        conversation: upload.thread||scope.file,
+        conversation: upload.thread || scope.file,
         user: scope.user,
         sender: "user",
       })
         .sort({ position: -1 })
         .select("text")
-        .limit(2)
+        .limit(5)
         .lean()
     )
       .reverse()
@@ -156,7 +167,7 @@ export async function retrieve(upload, question, signal, context = {}) {
   return rank(
     rows,
     query,
-    process.env.RERANK !== "0",
+    process.env.RERANK === "1",
     setting("RETRIEVAL_K", 4, 8),
   );
 }

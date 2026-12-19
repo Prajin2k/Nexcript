@@ -267,6 +267,11 @@ export async function getChatHistory(req, res) {
     upload.thread = req.params.thread;
   }
   const { items, total } = await readMessages(upload, res.locals.pagination);
+  for (const m of items) {
+    if(m.citations?.length && !await verify(req.user._id,[req.params.id],m.citations)){
+      m.citations=[];m.mode="stale";
+    }
+  }
   reportPage(res, total);
   res.json(items);
 }

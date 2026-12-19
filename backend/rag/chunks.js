@@ -9,7 +9,7 @@ const stop = new Set(
 export const terms = (s) =>
   [
     ...new Set(
-      (s.toLowerCase().match(/[\p{L}\p{N}_+#]+/gu) || []).filter(
+      (s.toLowerCase().match(/[\p{L}\p{M}\p{N}_+#]+/gu) || []).filter(
         (t) => !stop.has(t),
       ),
     ),

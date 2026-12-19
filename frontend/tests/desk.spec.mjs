@@ -72,6 +72,7 @@ test("private PDF, chat stream, citation, responsive layout and library", async 
   await page.getByRole("button", { name: /\[1\] Page 2/ }).click();
   await expect(page.getByRole("spinbutton")).toHaveValue("2");
   await expect(page.locator(".textLayer")).toContainText("Indexes");
+  await expect.poll(()=>page.evaluate(()=>CSS.highlights.get("nx-source")?.values().next().value?.toString())).toBe("Indexes accelerate retrieval");
   await page.getByLabel("Reader width").press("ArrowRight");
   for (const width of [1440, 1024, 768, 390, 360]) {
     await page.setViewportSize({ width, height: 800 });

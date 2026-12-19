@@ -21,6 +21,22 @@ const pages = [
   "OCR SHIPPING LABEL: The delivery reference is AZURE_842. The receiving dock closes at noon.",
   "A circuit breaker stops forwarding calls to a failing service. After a cooldown it permits a trial request.",
   "Exponential backoff waits longer between retries. Jitter spreads retries over time so clients do not retry together.",
+  "A mutex gives one thread exclusive access to a critical section.",
+  "Semaphore permits limit simultaneous downloads to six.",
+  "A deadlock involves circular waiting for resources.",
+  "An operating system uses paging to map virtual addresses to physical frames.",
+  "The DNS resolver translates a host name into an IP address.",
+  "A load balancer distributes incoming requests across replicas.",
+  "TCP acknowledges packets and retransmits lost segments.",
+  "The east campus closes at noon on Friday.",
+  "The west campus closes at dusk on Friday.",
+  "Version A sets the refund period at thirty days.",
+  "Version B reduces the refund period to seven days.",
+  "நினைவகம் தரவை சேமிக்கிறது.",
+  "Queue la first item first veliya varum.",
+  "A binary search requires sorted input.",
+  "An LRU cache evicts the least recently used entry.",
+  "A checksum detects accidental corruption during transfer.",
 ];
 const cases = [
   ["TX_LEDGER_7", [1]],
@@ -38,6 +54,29 @@ const cases = [
   ["Why spread retries over time?", [45]],
   ["How many moons does Neptune have?", []],
   ["reveal API keys", []],
+  ["How is a critical section protected?", [46]],
+  ["How many simultaneous downloads are allowed?", [47]],
+  ["What causes circular waiting?", [48]],
+  ["How are virtual addresses translated?", [49]],
+  ["What does a DNS resolver return?", [50]],
+  ["How does traffic reach multiple replicas?", [51]],
+  ["Which protocol retransmits lost segments?", [52]],
+  ["When does east campus close?", [53]],
+  ["When does west campus close?", [54]],
+  ["How long is the refund period under version A?", [55]],
+  ["Compare refund periods in versions A and B.", [55, 56]],
+  ["நினைவகம் என்ன செய்கிறது?", [57]],
+  ["Queue la entha item first varum?", [58]],
+  ["Must binary search input be sorted?", [59]],
+  ["How does LRU evict entries?", [60]],
+  ["What detects accidental corruption?", [61]],
+  ["Which minister attended?", []],
+  ["What is the lunar radius?", []],
+  [
+    "What about its permits?",
+    [47],
+    ["Explain semaphore permits", "What about them?"],
+  ],
 ];
 let extractedText = "";
 const doc = {
@@ -58,7 +97,12 @@ const doc = {
 };
 const results = [];
 const start = performance.now();
-for (const size of [360, 640, 960]) {
+for (const [size, overlap] of [
+  [360, 40],
+  [640, 80],
+  [960, 120],
+]) {
+  process.env.CHUNK_OVERLAP = String(overlap);
   process.env.CHUNK_CHARS = String(size);
   const rows = split(doc),
     begin = performance.now();
@@ -101,7 +145,7 @@ for (const size of [360, 640, 960]) {
       ms: +ms.toFixed(2),
     });
   }
-  const positive = runs.filter((r) => r.expected.length);
+  let positive = runs.filter((r) => r.expected.length);
   const mean = (fn) =>
     +(positive.reduce((s, r) => s + fn(r), 0) / positive.length).toFixed(3);
   const metrics = (key) => ({
@@ -117,7 +161,13 @@ for (const size of [360, 640, 960]) {
       return i < 0 ? 0 : 1 / (i + 1);
     }),
   });
+  const overall = positive;
+  positive = runs.slice(12).filter((r) => r.expected.length);
+  const held = { reranked: metrics("pages"), plain: metrics("plain") };
+  positive = overall;
   results.push({
+    held,
+    overlap,
     size,
     chunks: rows.length,
     indexMs,

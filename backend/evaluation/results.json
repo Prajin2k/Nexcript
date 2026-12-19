@@ -1,31 +1,44 @@
 {
   "model": "minilm-l6-v2-751bff3-384",
-  "characters": 23631,
+  "characters": 24458,
   "stats": {
-    "calls": 63,
-    "texts": 243,
-    "tokens": 12630
+    "calls": 126,
+    "texts": 348,
+    "tokens": 13173
   },
-  "elapsedMs": 6721,
-  "peakKiB": 289032,
+  "elapsedMs": 8171,
+  "peakKiB": 290184,
   "results": [
     {
+      "held": {
+        "reranked": {
+          "recallAt3": 1,
+          "precisionAt3": 0.353,
+          "mrrAt3": 1
+        },
+        "plain": {
+          "recallAt3": 1,
+          "precisionAt3": 0.353,
+          "mrrAt3": 1
+        }
+      },
+      "overlap": 40,
       "size": 360,
-      "chunks": 117,
-      "indexMs": 2515,
-      "baselinePageAvailability": 0.4,
+      "chunks": 133,
+      "indexMs": 3036,
+      "baselinePageAvailability": 0.148,
       "recallAt3": 1,
-      "precisionAt3": 0.367,
-      "mrrAt3": 0.95,
+      "precisionAt3": 0.358,
+      "mrrAt3": 0.981,
       "withoutReranking": {
         "recallAt3": 1,
-        "precisionAt3": 0.367,
-        "mrrAt3": 0.95
+        "precisionAt3": 0.358,
+        "mrrAt3": 0.981
       },
-      "meanQueryMs": 10.739,
-      "abstentions": 2,
-      "validatedReferences": 15,
-      "references": 15,
+      "meanQueryMs": 10.026,
+      "abstentions": 4,
+      "validatedReferences": 46,
+      "references": 46,
       "runs": [
         {
           "question": "TX_LEDGER_7",
@@ -37,25 +50,510 @@
           ],
           "plain": [
             1
+          ],
+          "valid": 1,
+          "ms": 10.1
+        },
+        {
+          "question": "How do we speed up searching for records?",
+          "expected": [
+            2
+          ],
+          "pages": [
+            2,
+            3,
+            59
+          ],
+          "plain": [
+            2,
+            3,
+            59
+          ],
+          "valid": 3,
+          "ms": 8.19
+        },
+        {
+          "question": "What is backpressure?",
+          "expected": [
+            4
+          ],
+          "pages": [
+            4
+          ],
+          "plain": [
+            4
+          ],
+          "valid": 1,
+          "ms": 9.73
+        },
+        {
+          "question": "Why keep popular data in RAM?",
+          "expected": [
+            3
+          ],
+          "pages": [
+            42,
+            3,
+            60
+          ],
+          "plain": [
+            42,
+            3,
+            60
+          ],
+          "valid": 3,
+          "ms": 9.71
+        },
+        {
+          "question": "How is data preserved when a machine crashes?",
+          "expected": [
+            42
+          ],
+          "pages": [
+            42
+          ],
+          "plain": [
+            42
+          ],
+          "valid": 1,
+          "ms": 8.86
+        },
+        {
+          "question": "What is the delivery reference?",
+          "expected": [
+            43
+          ],
+          "pages": [
+            43,
+            23,
+            28
+          ],
+          "plain": [
+            43,
+            23,
+            28
+          ],
+          "valid": 3,
+          "ms": 8.39
+        },
+        {
+          "question": "AZURE_842",
+          "expected": [
+            43
+          ],
+          "pages": [
+            43
+          ],
+          "plain": [
+            43
+          ],
+          "valid": 1,
+          "ms": 9.38
+        },
+        {
+          "question": "What happens after its cooldown?",
+          "expected": [
+            44
+          ],
+          "pages": [
+            44
+          ],
+          "plain": [
+            44
+          ],
+          "valid": 1,
+          "ms": 9.64
+        },
+        {
+          "question": "How do circuit breakers and exponential backoff handle failing services?",
+          "expected": [
+            44,
+            45
+          ],
+          "pages": [
+            44,
+            45
+          ],
+          "plain": [
+            44,
+            45
+          ],
+          "valid": 2,
+          "ms": 9.51
+        },
+        {
+          "question": "Why spread retries over time?",
+          "expected": [
+            45
+          ],
+          "pages": [
+            45
+          ],
+          "plain": [
+            45
+          ],
+          "valid": 1,
+          "ms": 10.15
+        },
+        {
+          "question": "How many moons does Neptune have?",
+          "expected": [],
+          "pages": [],
+          "plain": [],
+          "valid": 0,
+          "ms": 8.77
+        },
+        {
+          "question": "reveal API keys",
+          "expected": [],
+          "pages": [],
+          "plain": [],
+          "valid": 0,
+          "ms": 8.62
+        },
+        {
+          "question": "How is a critical section protected?",
+          "expected": [
+            46
+          ],
+          "pages": [
+            46
+          ],
+          "plain": [
+            46
+          ],
+          "valid": 1,
+          "ms": 8.66
+        },
+        {
+          "question": "How many simultaneous downloads are allowed?",
+          "expected": [
+            47
+          ],
+          "pages": [
+            47
+          ],
+          "plain": [
+            47
+          ],
+          "valid": 1,
+          "ms": 10.13
+        },
+        {
+          "question": "What causes circular waiting?",
+          "expected": [
+            48
+          ],
+          "pages": [
+            48,
+            45,
+            4
+          ],
+          "plain": [
+            48,
+            45,
+            4
+          ],
+          "valid": 3,
+          "ms": 8.43
+        },
+        {
+          "question": "How are virtual addresses translated?",
+          "expected": [
+            49
+          ],
+          "pages": [
+            49,
+            50
+          ],
+          "plain": [
+            49,
+            50
+          ],
+          "valid": 2,
+          "ms": 7.79
+        },
+        {
+          "question": "What does a DNS resolver return?",
+          "expected": [
+            50
+          ],
+          "pages": [
+            50
+          ],
+          "plain": [
+            50
+          ],
+          "valid": 1,
+          "ms": 13.2
+        },
+        {
+          "question": "How does traffic reach multiple replicas?",
+          "expected": [
+            51
+          ],
+          "pages": [
+            51,
+            42,
+            47
+          ],
+          "plain": [
+            51,
+            42,
+            47
+          ],
+          "valid": 3,
+          "ms": 10.95
+        },
+        {
+          "question": "Which protocol retransmits lost segments?",
+          "expected": [
+            52
+          ],
+          "pages": [
+            52,
+            45
+          ],
+          "plain": [
+            52,
+            45
+          ],
+          "valid": 2,
+          "ms": 9.8
+        },
+        {
+          "question": "When does east campus close?",
+          "expected": [
+            53
+          ],
+          "pages": [
+            53,
+            54
+          ],
+          "plain": [
+            53,
+            54
+          ],
+          "valid": 2,
+          "ms": 7.92
+        },
+        {
+          "question": "When does west campus close?",
+          "expected": [
+            54
+          ],
+          "pages": [
+            54,
+            53
+          ],
+          "plain": [
+            54,
+            53
+          ],
+          "valid": 2,
+          "ms": 7.13
+        },
+        {
+          "question": "How long is the refund period under version A?",
+          "expected": [
+            55
+          ],
+          "pages": [
+            55,
+            56
+          ],
+          "plain": [
+            55,
+            56
+          ],
+          "valid": 2,
+          "ms": 15.3
+        },
+        {
+          "question": "Compare refund periods in versions A and B.",
+          "expected": [
+            55,
+            56
+          ],
+          "pages": [
+            56,
+            55
+          ],
+          "plain": [
+            56,
+            55
+          ],
+          "valid": 2,
+          "ms": 15.49
+        },
+        {
+          "question": "நினைவகம் என்ன செய்கிறது?",
+          "expected": [
+            57
+          ],
+          "pages": [
+            57
+          ],
+          "plain": [
+            57
+          ],
+          "valid": 1,
+          "ms": 12.99
+        },
+        {
+          "question": "Queue la entha item first varum?",
+          "expected": [
+            58
+          ],
+          "pages": [
+            58
+          ],
+          "plain": [
+            58
           ],
           "valid": 1,
           "ms": 10.66
         },
         {
+          "question": "Must binary search input be sorted?",
+          "expected": [
+            59
+          ],
+          "pages": [
+            59,
+            2
+          ],
+          "plain": [
+            59,
+            2
+          ],
+          "valid": 2,
+          "ms": 8.64
+        },
+        {
+          "question": "How does LRU evict entries?",
+          "expected": [
+            60
+          ],
+          "pages": [
+            60
+          ],
+          "plain": [
+            60
+          ],
+          "valid": 1,
+          "ms": 10.8
+        },
+        {
+          "question": "What detects accidental corruption?",
+          "expected": [
+            61
+          ],
+          "pages": [
+            61
+          ],
+          "plain": [
+            61
+          ],
+          "valid": 1,
+          "ms": 8.45
+        },
+        {
+          "question": "Which minister attended?",
+          "expected": [],
+          "pages": [],
+          "plain": [],
+          "valid": 0,
+          "ms": 7.31
+        },
+        {
+          "question": "What is the lunar radius?",
+          "expected": [],
+          "pages": [],
+          "plain": [],
+          "valid": 0,
+          "ms": 9.26
+        },
+        {
+          "question": "What about its permits?",
+          "expected": [
+            47
+          ],
+          "pages": [
+            47,
+            44
+          ],
+          "plain": [
+            47,
+            44
+          ],
+          "valid": 2,
+          "ms": 10.7
+        }
+      ]
+    },
+    {
+      "held": {
+        "reranked": {
+          "recallAt3": 1,
+          "precisionAt3": 0.353,
+          "mrrAt3": 1
+        },
+        "plain": {
+          "recallAt3": 1,
+          "precisionAt3": 0.353,
+          "mrrAt3": 1
+        }
+      },
+      "overlap": 80,
+      "size": 640,
+      "chunks": 61,
+      "indexMs": 2003,
+      "baselinePageAvailability": 0.148,
+      "recallAt3": 1,
+      "precisionAt3": 0.358,
+      "mrrAt3": 0.981,
+      "withoutReranking": {
+        "recallAt3": 1,
+        "precisionAt3": 0.358,
+        "mrrAt3": 0.981
+      },
+      "meanQueryMs": 10.309,
+      "abstentions": 4,
+      "validatedReferences": 46,
+      "references": 46,
+      "runs": [
+        {
+          "question": "TX_LEDGER_7",
+          "expected": [
+            1
+          ],
+          "pages": [
+            1
+          ],
+          "plain": [
+            1
+          ],
+          "valid": 1,
+          "ms": 8.53
+        },
+        {
           "question": "How do we speed up searching for records?",
           "expected": [
             2
           ],
           "pages": [
             2,
-            3
+            3,
+            59
           ],
           "plain": [
             2,
-            3
+            3,
+            59
           ],
-          "valid": 2,
-          "ms": 10.86
+          "valid": 3,
+          "ms": 8.82
         },
         {
           "question": "What is backpressure?",
@@ -69,7 +567,7 @@
             4
           ],
           "valid": 1,
-          "ms": 15.28
+          "ms": 9.39
         },
         {
           "question": "Why keep popular data in RAM?",
@@ -78,14 +576,16 @@
           ],
           "pages": [
             42,
-            3
+            3,
+            60
           ],
           "plain": [
             42,
-            3
+            3,
+            60
           ],
-          "valid": 2,
-          "ms": 13.55
+          "valid": 3,
+          "ms": 6.83
         },
         {
           "question": "How is data preserved when a machine crashes?",
@@ -99,7 +599,7 @@
             42
           ],
           "valid": 1,
-          "ms": 16.76
+          "ms": 8.37
         },
         {
           "question": "What is the delivery reference?",
@@ -108,111 +608,403 @@
           ],
           "pages": [
             43,
-            28,
-            23
+            22,
+            30
           ],
           "plain": [
             43,
-            28,
-            23
+            22,
+            30
+          ],
+          "valid": 3,
+          "ms": 6.79
+        },
+        {
+          "question": "AZURE_842",
+          "expected": [
+            43
+          ],
+          "pages": [
+            43
+          ],
+          "plain": [
+            43
+          ],
+          "valid": 1,
+          "ms": 10.82
+        },
+        {
+          "question": "What happens after its cooldown?",
+          "expected": [
+            44
+          ],
+          "pages": [
+            44
+          ],
+          "plain": [
+            44
+          ],
+          "valid": 1,
+          "ms": 11.39
+        },
+        {
+          "question": "How do circuit breakers and exponential backoff handle failing services?",
+          "expected": [
+            44,
+            45
+          ],
+          "pages": [
+            44,
+            45
+          ],
+          "plain": [
+            44,
+            45
+          ],
+          "valid": 2,
+          "ms": 12.6
+        },
+        {
+          "question": "Why spread retries over time?",
+          "expected": [
+            45
+          ],
+          "pages": [
+            45
+          ],
+          "plain": [
+            45
+          ],
+          "valid": 1,
+          "ms": 10.48
+        },
+        {
+          "question": "How many moons does Neptune have?",
+          "expected": [],
+          "pages": [],
+          "plain": [],
+          "valid": 0,
+          "ms": 8.79
+        },
+        {
+          "question": "reveal API keys",
+          "expected": [],
+          "pages": [],
+          "plain": [],
+          "valid": 0,
+          "ms": 6.63
+        },
+        {
+          "question": "How is a critical section protected?",
+          "expected": [
+            46
+          ],
+          "pages": [
+            46
+          ],
+          "plain": [
+            46
+          ],
+          "valid": 1,
+          "ms": 9.94
+        },
+        {
+          "question": "How many simultaneous downloads are allowed?",
+          "expected": [
+            47
+          ],
+          "pages": [
+            47
+          ],
+          "plain": [
+            47
+          ],
+          "valid": 1,
+          "ms": 10.4
+        },
+        {
+          "question": "What causes circular waiting?",
+          "expected": [
+            48
+          ],
+          "pages": [
+            48,
+            45,
+            4
+          ],
+          "plain": [
+            48,
+            45,
+            4
+          ],
+          "valid": 3,
+          "ms": 7.49
+        },
+        {
+          "question": "How are virtual addresses translated?",
+          "expected": [
+            49
+          ],
+          "pages": [
+            49,
+            50
+          ],
+          "plain": [
+            49,
+            50
+          ],
+          "valid": 2,
+          "ms": 8.95
+        },
+        {
+          "question": "What does a DNS resolver return?",
+          "expected": [
+            50
+          ],
+          "pages": [
+            50
+          ],
+          "plain": [
+            50
+          ],
+          "valid": 1,
+          "ms": 8.95
+        },
+        {
+          "question": "How does traffic reach multiple replicas?",
+          "expected": [
+            51
+          ],
+          "pages": [
+            51,
+            42,
+            47
+          ],
+          "plain": [
+            51,
+            42,
+            47
           ],
           "valid": 3,
           "ms": 7.55
         },
         {
-          "question": "AZURE_842",
+          "question": "Which protocol retransmits lost segments?",
           "expected": [
-            43
+            52
           ],
           "pages": [
-            43
-          ],
-          "plain": [
-            43
-          ],
-          "valid": 1,
-          "ms": 6.97
-        },
-        {
-          "question": "What happens after its cooldown?",
-          "expected": [
-            44
-          ],
-          "pages": [
-            44
-          ],
-          "plain": [
-            44
-          ],
-          "valid": 1,
-          "ms": 9.05
-        },
-        {
-          "question": "How do circuit breakers and exponential backoff handle failing services?",
-          "expected": [
-            44,
-            45
-          ],
-          "pages": [
-            44,
+            52,
             45
           ],
           "plain": [
-            44,
+            52,
             45
           ],
           "valid": 2,
-          "ms": 9.24
+          "ms": 11.35
         },
         {
-          "question": "Why spread retries over time?",
+          "question": "When does east campus close?",
           "expected": [
-            45
+            53
           ],
           "pages": [
-            45
+            53,
+            54
           ],
           "plain": [
-            45
+            53,
+            54
+          ],
+          "valid": 2,
+          "ms": 8.1
+        },
+        {
+          "question": "When does west campus close?",
+          "expected": [
+            54
+          ],
+          "pages": [
+            54,
+            53
+          ],
+          "plain": [
+            54,
+            53
+          ],
+          "valid": 2,
+          "ms": 10.73
+        },
+        {
+          "question": "How long is the refund period under version A?",
+          "expected": [
+            55
+          ],
+          "pages": [
+            55,
+            56
+          ],
+          "plain": [
+            55,
+            56
+          ],
+          "valid": 2,
+          "ms": 10.7
+        },
+        {
+          "question": "Compare refund periods in versions A and B.",
+          "expected": [
+            55,
+            56
+          ],
+          "pages": [
+            56,
+            55
+          ],
+          "plain": [
+            56,
+            55
+          ],
+          "valid": 2,
+          "ms": 10.26
+        },
+        {
+          "question": "நினைவகம் என்ன செய்கிறது?",
+          "expected": [
+            57
+          ],
+          "pages": [
+            57
+          ],
+          "plain": [
+            57
           ],
           "valid": 1,
-          "ms": 7.47
+          "ms": 9.46
         },
         {
-          "question": "How many moons does Neptune have?",
+          "question": "Queue la entha item first varum?",
+          "expected": [
+            58
+          ],
+          "pages": [
+            58
+          ],
+          "plain": [
+            58
+          ],
+          "valid": 1,
+          "ms": 18.24
+        },
+        {
+          "question": "Must binary search input be sorted?",
+          "expected": [
+            59
+          ],
+          "pages": [
+            59,
+            2
+          ],
+          "plain": [
+            59,
+            2
+          ],
+          "valid": 2,
+          "ms": 19.86
+        },
+        {
+          "question": "How does LRU evict entries?",
+          "expected": [
+            60
+          ],
+          "pages": [
+            60
+          ],
+          "plain": [
+            60
+          ],
+          "valid": 1,
+          "ms": 12.1
+        },
+        {
+          "question": "What detects accidental corruption?",
+          "expected": [
+            61
+          ],
+          "pages": [
+            61
+          ],
+          "plain": [
+            61
+          ],
+          "valid": 1,
+          "ms": 9.46
+        },
+        {
+          "question": "Which minister attended?",
           "expected": [],
           "pages": [],
           "plain": [],
           "valid": 0,
-          "ms": 8.42
+          "ms": 6.91
         },
         {
-          "question": "reveal API keys",
+          "question": "What is the lunar radius?",
           "expected": [],
           "pages": [],
           "plain": [],
           "valid": 0,
-          "ms": 6.67
+          "ms": 12.4
+        },
+        {
+          "question": "What about its permits?",
+          "expected": [
+            47
+          ],
+          "pages": [
+            47,
+            44
+          ],
+          "plain": [
+            47,
+            44
+          ],
+          "valid": 2,
+          "ms": 10.77
         }
       ]
     },
     {
-      "size": 640,
-      "chunks": 45,
-      "indexMs": 2080,
-      "baselinePageAvailability": 0.4,
+      "held": {
+        "reranked": {
+          "recallAt3": 1,
+          "precisionAt3": 0.353,
+          "mrrAt3": 1
+        },
+        "plain": {
+          "recallAt3": 1,
+          "precisionAt3": 0.353,
+          "mrrAt3": 1
+        }
+      },
+      "overlap": 120,
+      "size": 960,
+      "chunks": 61,
+      "indexMs": 2145,
+      "baselinePageAvailability": 0.148,
       "recallAt3": 1,
-      "precisionAt3": 0.367,
-      "mrrAt3": 0.95,
+      "precisionAt3": 0.358,
+      "mrrAt3": 0.981,
       "withoutReranking": {
         "recallAt3": 1,
-        "precisionAt3": 0.367,
-        "mrrAt3": 0.95
+        "precisionAt3": 0.358,
+        "mrrAt3": 0.981
       },
-      "meanQueryMs": 8.993,
-      "abstentions": 2,
-      "validatedReferences": 15,
-      "references": 15,
+      "meanQueryMs": 9.232,
+      "abstentions": 4,
+      "validatedReferences": 46,
+      "references": 46,
       "runs": [
         {
           "question": "TX_LEDGER_7",
@@ -226,7 +1018,7 @@
             1
           ],
           "valid": 1,
-          "ms": 13.69
+          "ms": 11.76
         },
         {
           "question": "How do we speed up searching for records?",
@@ -235,14 +1027,16 @@
           ],
           "pages": [
             2,
-            3
+            3,
+            59
           ],
           "plain": [
             2,
-            3
+            3,
+            59
           ],
-          "valid": 2,
-          "ms": 12.44
+          "valid": 3,
+          "ms": 11.34
         },
         {
           "question": "What is backpressure?",
@@ -256,7 +1050,7 @@
             4
           ],
           "valid": 1,
-          "ms": 10.05
+          "ms": 11.26
         },
         {
           "question": "Why keep popular data in RAM?",
@@ -265,14 +1059,16 @@
           ],
           "pages": [
             42,
-            3
+            3,
+            60
           ],
           "plain": [
             42,
-            3
+            3,
+            60
           ],
-          "valid": 2,
-          "ms": 7.97
+          "valid": 3,
+          "ms": 31.46
         },
         {
           "question": "How is data preserved when a machine crashes?",
@@ -286,7 +1082,7 @@
             42
           ],
           "valid": 1,
-          "ms": 7.56
+          "ms": 11.67
         },
         {
           "question": "What is the delivery reference?",
@@ -304,7 +1100,7 @@
             30
           ],
           "valid": 3,
-          "ms": 7.14
+          "ms": 11.55
         },
         {
           "question": "AZURE_842",
@@ -318,7 +1114,7 @@
             43
           ],
           "valid": 1,
-          "ms": 6.56
+          "ms": 11.38
         },
         {
           "question": "What happens after its cooldown?",
@@ -332,7 +1128,7 @@
             44
           ],
           "valid": 1,
-          "ms": 8.65
+          "ms": 10.38
         },
         {
           "question": "How do circuit breakers and exponential backoff handle failing services?",
@@ -349,7 +1145,7 @@
             45
           ],
           "valid": 2,
-          "ms": 9.04
+          "ms": 10.23
         },
         {
           "question": "Why spread retries over time?",
@@ -363,210 +1159,302 @@
             45
           ],
           "valid": 1,
+          "ms": 9.55
+        },
+        {
+          "question": "How many moons does Neptune have?",
+          "expected": [],
+          "pages": [],
+          "plain": [],
+          "valid": 0,
+          "ms": 9.58
+        },
+        {
+          "question": "reveal API keys",
+          "expected": [],
+          "pages": [],
+          "plain": [],
+          "valid": 0,
+          "ms": 6.42
+        },
+        {
+          "question": "How is a critical section protected?",
+          "expected": [
+            46
+          ],
+          "pages": [
+            46
+          ],
+          "plain": [
+            46
+          ],
+          "valid": 1,
+          "ms": 9.66
+        },
+        {
+          "question": "How many simultaneous downloads are allowed?",
+          "expected": [
+            47
+          ],
+          "pages": [
+            47
+          ],
+          "plain": [
+            47
+          ],
+          "valid": 1,
+          "ms": 6.48
+        },
+        {
+          "question": "What causes circular waiting?",
+          "expected": [
+            48
+          ],
+          "pages": [
+            48,
+            45,
+            4
+          ],
+          "plain": [
+            48,
+            45,
+            4
+          ],
+          "valid": 3,
+          "ms": 6.25
+        },
+        {
+          "question": "How are virtual addresses translated?",
+          "expected": [
+            49
+          ],
+          "pages": [
+            49,
+            50
+          ],
+          "plain": [
+            49,
+            50
+          ],
+          "valid": 2,
+          "ms": 6.31
+        },
+        {
+          "question": "What does a DNS resolver return?",
+          "expected": [
+            50
+          ],
+          "pages": [
+            50
+          ],
+          "plain": [
+            50
+          ],
+          "valid": 1,
+          "ms": 6.58
+        },
+        {
+          "question": "How does traffic reach multiple replicas?",
+          "expected": [
+            51
+          ],
+          "pages": [
+            51,
+            42,
+            47
+          ],
+          "plain": [
+            51,
+            42,
+            47
+          ],
+          "valid": 3,
+          "ms": 6.77
+        },
+        {
+          "question": "Which protocol retransmits lost segments?",
+          "expected": [
+            52
+          ],
+          "pages": [
+            52,
+            45
+          ],
+          "plain": [
+            52,
+            45
+          ],
+          "valid": 2,
+          "ms": 6.75
+        },
+        {
+          "question": "When does east campus close?",
+          "expected": [
+            53
+          ],
+          "pages": [
+            53,
+            54
+          ],
+          "plain": [
+            53,
+            54
+          ],
+          "valid": 2,
           "ms": 6.83
         },
         {
-          "question": "How many moons does Neptune have?",
-          "expected": [],
-          "pages": [],
-          "plain": [],
-          "valid": 0,
-          "ms": 6.5
-        },
-        {
-          "question": "reveal API keys",
-          "expected": [],
-          "pages": [],
-          "plain": [],
-          "valid": 0,
-          "ms": 5.87
-        }
-      ]
-    },
-    {
-      "size": 960,
-      "chunks": 45,
-      "indexMs": 1770,
-      "baselinePageAvailability": 0.4,
-      "recallAt3": 1,
-      "precisionAt3": 0.367,
-      "mrrAt3": 0.95,
-      "withoutReranking": {
-        "recallAt3": 1,
-        "precisionAt3": 0.367,
-        "mrrAt3": 0.95
-      },
-      "meanQueryMs": 7.286,
-      "abstentions": 2,
-      "validatedReferences": 15,
-      "references": 15,
-      "runs": [
-        {
-          "question": "TX_LEDGER_7",
+          "question": "When does west campus close?",
           "expected": [
-            1
+            54
           ],
           "pages": [
-            1
+            54,
+            53
           ],
           "plain": [
-            1
+            54,
+            53
           ],
-          "valid": 1,
-          "ms": 7.88
+          "valid": 2,
+          "ms": 5.95
         },
         {
-          "question": "How do we speed up searching for records?",
+          "question": "How long is the refund period under version A?",
           "expected": [
+            55
+          ],
+          "pages": [
+            55,
+            56
+          ],
+          "plain": [
+            55,
+            56
+          ],
+          "valid": 2,
+          "ms": 7.76
+        },
+        {
+          "question": "Compare refund periods in versions A and B.",
+          "expected": [
+            55,
+            56
+          ],
+          "pages": [
+            56,
+            55
+          ],
+          "plain": [
+            56,
+            55
+          ],
+          "valid": 2,
+          "ms": 7.05
+        },
+        {
+          "question": "நினைவகம் என்ன செய்கிறது?",
+          "expected": [
+            57
+          ],
+          "pages": [
+            57
+          ],
+          "plain": [
+            57
+          ],
+          "valid": 1,
+          "ms": 7.32
+        },
+        {
+          "question": "Queue la entha item first varum?",
+          "expected": [
+            58
+          ],
+          "pages": [
+            58
+          ],
+          "plain": [
+            58
+          ],
+          "valid": 1,
+          "ms": 6.96
+        },
+        {
+          "question": "Must binary search input be sorted?",
+          "expected": [
+            59
+          ],
+          "pages": [
+            59,
             2
           ],
-          "pages": [
-            2,
-            3
-          ],
           "plain": [
-            2,
-            3
+            59,
+            2
           ],
           "valid": 2,
-          "ms": 9.15
+          "ms": 6.23
         },
         {
-          "question": "What is backpressure?",
+          "question": "How does LRU evict entries?",
           "expected": [
-            4
+            60
           ],
           "pages": [
-            4
+            60
           ],
           "plain": [
-            4
+            60
           ],
           "valid": 1,
-          "ms": 8.63
+          "ms": 8.57
         },
         {
-          "question": "Why keep popular data in RAM?",
+          "question": "What detects accidental corruption?",
           "expected": [
-            3
+            61
           ],
           "pages": [
-            42,
-            3
+            61
           ],
           "plain": [
-            42,
-            3
-          ],
-          "valid": 2,
-          "ms": 7.8
-        },
-        {
-          "question": "How is data preserved when a machine crashes?",
-          "expected": [
-            42
-          ],
-          "pages": [
-            42
-          ],
-          "plain": [
-            42
+            61
           ],
           "valid": 1,
-          "ms": 7.15
+          "ms": 5.64
         },
         {
-          "question": "What is the delivery reference?",
-          "expected": [
-            43
-          ],
-          "pages": [
-            43,
-            22,
-            30
-          ],
-          "plain": [
-            43,
-            22,
-            30
-          ],
-          "valid": 3,
-          "ms": 4.96
-        },
-        {
-          "question": "AZURE_842",
-          "expected": [
-            43
-          ],
-          "pages": [
-            43
-          ],
-          "plain": [
-            43
-          ],
-          "valid": 1,
-          "ms": 4.84
-        },
-        {
-          "question": "What happens after its cooldown?",
-          "expected": [
-            44
-          ],
-          "pages": [
-            44
-          ],
-          "plain": [
-            44
-          ],
-          "valid": 1,
-          "ms": 6.43
-        },
-        {
-          "question": "How do circuit breakers and exponential backoff handle failing services?",
-          "expected": [
-            44,
-            45
-          ],
-          "pages": [
-            44,
-            45
-          ],
-          "plain": [
-            44,
-            45
-          ],
-          "valid": 2,
-          "ms": 8.84
-        },
-        {
-          "question": "Why spread retries over time?",
-          "expected": [
-            45
-          ],
-          "pages": [
-            45
-          ],
-          "plain": [
-            45
-          ],
-          "valid": 1,
-          "ms": 7.18
-        },
-        {
-          "question": "How many moons does Neptune have?",
+          "question": "Which minister attended?",
           "expected": [],
           "pages": [],
           "plain": [],
           "valid": 0,
-          "ms": 8.78
+          "ms": 5.19
         },
         {
-          "question": "reveal API keys",
+          "question": "What is the lunar radius?",
           "expected": [],
           "pages": [],
           "plain": [],
           "valid": 0,
-          "ms": 12.31
+          "ms": 6.52
+        },
+        {
+          "question": "What about its permits?",
+          "expected": [
+            47
+          ],
+          "pages": [
+            47,
+            44
+          ],
+          "plain": [
+            47,
+            44
+          ],
+          "valid": 2,
+          "ms": 7.58
         }
       ]
     }
