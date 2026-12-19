@@ -168,3 +168,29 @@ flowchart TD
 ```
 
 See [workspace and study operations](WORKSPACE.md) for limits and rollback.
+
+## Research execution
+
+```mermaid
+flowchart TD
+  U[Research form] --> A[Validate session and file ownership]
+  A --> B[Reserve quota and run key]
+  B --> C{Requested mode}
+  C -->|Research| D[Search each selected file]
+  D --> E[Generate findings or show excerpts]
+  E --> F[Verify quotes against current sources]
+  C -->|Plan| G[Read recent learning evidence]
+  G --> H[Build calendar and optional explanation]
+  F --> I[Publish under transaction]
+  H --> I
+  I --> J[Owner history]
+  J --> K[Confirm retention or deletion]
+```
+
+The server chooses the sequence. The model cannot invoke arbitrary tools. See backend/research/tools.js for the frozen registry, Zod inputs and outputs, deadlines and duplicate guards. Search uses isolated retrieval per document, at most two 850-character passages each. Unindexed material uses a 60,000-character prefix and may use opening passages for comparison. Synthesis requests a maximum of five findings with up to three citations each. Relationships require different documents. Possible conflicts involving OCR are withheld. The verification service reopens owned text or checks the current chunk revision. This validates provenance only. Matching text can still be irrelevant or misinterpreted.
+
+Plans combine due cards, open exams, repeated errors and selected readings. The optional AI explanation receives the goal and activity labels. It cannot change the calendar. All tools read or draft. Saving and deleting use separate authenticated routes. A confirmed save retains a snapshot. The execution record itself is written automatically.
+
+One active execution per user depends on installed unique indexes. Each process allows three active and four waiting, a 1.5-second queue wait, 28-second execution budget and seven distinct invocations. At most one generation per run, with 1,500 output tokens for research or 450 for plan explanations. A hashed hourly counter limits starts to 20 even after deleting history. The counter is separate from IP limits. Generation failure degrades to excerpts or a draft. The client can stop locally and request cancellation. A status predicate protects publication across replicas. In-flight provider work on another process may continue until its deadline. A subsequent request marks abandoned runs older than 35 seconds failed. There is no autonomous retry after process loss.
+
+See [release review](RELEASE.md) for the deployment boundary and retention periods.

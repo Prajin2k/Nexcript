@@ -177,3 +177,13 @@ All routes below are relative to /api and require the owner's Bearer token. See 
 | GET / PATCH | /learning/exams/:id | Resume or send revision, choices and finish |
 
 Source selection requires file, language, from and to (inclusive page numbers), with optional topic. Exam choices use original question order and empty strings for unanswered items. The original quiz-results/save route cannot grade exam attempts.
+
+## Research and learning updates
+
+All routes below require the existing bearer session. POST /api/research accepts a new UUID key, files (1–5 distinct owned ObjectId strings), question (1–800 characters) and mode (answer, compare, synthesis or plan). Comparison needs two files. Optional fields are criteria (160 characters), language (English, Tamil, Tanglish), days (1–14), minutes per day (10–240), exam (ISO calendar date) and explain (boolean, off by default). A second request with the same key and inputs returns the retained execution. A changed payload conflicts. Do not reuse keys after deletion or expiry.
+
+GET /api/research?page=1 lists ten recent executions per page. GET /api/research/:key returns status and timestamped steps. Poll at a modest rate while the original request runs. Completed and partial reports may include findings, exact excerpts, missing file IDs, usage or a plan. A stale report hides its result. POST /api/research/:key/cancel requests interruption. POST /api/research/:key/save retains a completed plan. DELETE /api/research/:key removes one execution. Both retention and deletion require a JSON body with confirm set to true. Clients should handle 400 for invalid input, 401 for session failure, 404 for unavailable resources, 409 for conflicts and 429 for rate limits.
+
+PUT /api/learning/decisions takes file, key and state (done or dismissed). GET /api/learning/dashboard returns recent decisions and a calendar based on retained reviews and submitted graded attempts. POST /api/learning/exams accepts format mcq (default) or boolean. Short answers are private self-checks in the flashcard UI and have no score endpoint. New notes can include skipped page numbers. Older notes may lack coverage metadata.
+
+For a per-document label correction, send state label, key "topic:" followed by the exact original label, and alias (up to 80 characters) to the same decisions route. Give two labels the same alias to group the displayed evidence. The dashboard returns originals, preserves graded attempts and uses the first original label for exact-source navigation.

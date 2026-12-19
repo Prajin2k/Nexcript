@@ -45,3 +45,13 @@ Added Study models, QuizResult snapshots and draft revisions, learning routes, s
 Node 24.24.0 passed 60 backend tests, two isolated MongoDB/Redis integrations, type checking, frontend lint, build and 13 Chromium tests. All three audits returned zero findings. The study migration dry run detected one original conversation. Two index applications succeeded in isolation. Local single-document HTTP observations were 12 ms / 540 JSON bytes for library and 45 ms / 1,505 bytes for dashboard. First simulated provider content took 38 ms. Browser navigation to first PDF canvas took 1,693 ms in the final run. No production capacity inference.
 
 Next rehearse migrate-study-v1.js after earlier migrations on staging. Review the limits in WORKSPACE.md before release. Live model response accuracy, streaming through hosted proxies, Tamil and Tanglish fidelity, Atlas, hosted worker recovery, accessibility with assistive technology and production migration remain outstanding. No production operations or later roadmap work.
+
+## 20 December 2026 • Research and release review
+
+Branch feature/nexcript-v2-phase-0-1 started at 2795cb530746bb49393aa236564fd8d409b852dc. Implementation checkpoints on GitHub are 17bcd3f (research), c50729d (retrieval and bundle), 40e1d57 (learning and limits), b29dd98 (CI), ccc2b81 (keyboard access) and a38cab6 (labels and indexed research). The documentation head follows those commits. Use the pull request head for resumption.
+
+Research tools, routes, persistence, citation checks, protected UI, study drafts, learning decisions, calendar history, quiz formats, reader text ranges, scoped query loading, production configuration checks, migration indexes and isolated CI are described in the [release review](RELEASE.md). The issue register records outstanding P0, P1 and P2 work and verification scope. The earlier checkpoint history above remains unchanged.
+
+Baseline 60 backend, two integration and 13 browser tests. Latest local runs passed 67 backend, two integration and 14 browser tests plus typecheck, lint, build, three audits, evaluation, sampled axe checks and a separate database restore and real-API browser rehearsal. GitHub Actions run 50527228917 passed on b29dd98. Check the current PR for the final run. Provider responses were simulated. The local database is disposable. No production release, migration, merge, new service or credential change.
+
+Next action requires staging access, approved live provider budget, isolated secrets, streaming proxy, hosted persistent queue, worker, Atlas vector index and a tested hosted rollback. RELEASE BLOCKED pending the release gates and separate production authorization.

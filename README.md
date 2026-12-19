@@ -274,3 +274,7 @@ Developed independently by **Prajin M** — Software & AI Developer.
 - **Portfolio:** [https://prajindev.vercel.app/](https://prajindev.vercel.app/)
 - **GitHub:** [https://github.com/Prajin2k](https://github.com/Prajin2k)
 - **LinkedIn:** [https://www.linkedin.com/in/prajin2k/](https://www.linkedin.com/in/prajin2k/)
+
+## Research and release review
+
+Open **Research** after signing in. Select up to five of your own files, ask a question, compare documents or draft a study plan. Inspect the actual passage before relying on a finding. A saved plan is separate from the flashcard schedule. See the [research API](docs/API.md), [architecture](docs/ARCHITECTURE.md) and [release gates, migration and rollback](docs/RELEASE.md). This branch requires staging verification before release.
