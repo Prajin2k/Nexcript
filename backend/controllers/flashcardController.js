@@ -1,3 +1,4 @@
+import {contextWarning} from "../services/coverage.js";
 import client, { DEFAULT_AI_MODEL } from "../config/groq.js";
 import { findOwnedUpload } from "../utils/authz.js";
 import {
@@ -18,6 +19,7 @@ export const generateFlashcards = async (req, res) => {
     // Preserve flashcard caching
     if (upload.flashcards && upload.flashcards.length > 0) {
       return res.status(200).json({
+      warning:contextWarning(upload,6000),
         flashcards: upload.flashcards,
       });
     }
@@ -29,9 +31,9 @@ export const generateFlashcards = async (req, res) => {
       });
     }
 
-    const completion = await aiSemaphore.run(() =>
+    const completion = await aiSemaphore.run((signal) =>
       withRetryAndTimeout(
-        () =>
+        (attempt) =>
           client.chat.completions.create({
             model: DEFAULT_AI_MODEL,
             messages: [
@@ -56,9 +58,9 @@ Format:
             ],
             max_tokens: 1800,
             temperature: 0.3,
-          }),
-        { timeoutMs: 30000, maxRetries: 2, baseDelayMs: 600 }
-      )
+          }, {signal: attempt}),
+        { signal, timeoutMs: 30000, maxRetries: 2, baseDelayMs: 600 }
+      ), req.operationSignal
     );
 
     const responseText = completion.choices[0]?.message?.content || "";
@@ -69,9 +71,11 @@ Format:
     await upload.save();
 
     return res.status(200).json({
+      warning:contextWarning(upload,6000),
       flashcards,
     });
   } catch (error) {
+    if (error.statusCode === 503) return res.status(503).json({message: "AI busy. Please retry."});
     console.error("Flashcard generation error:", error.message);
 
     const statusCode =

@@ -408,6 +408,8 @@ describe("AI endpoints validation & reliability", () => {
     assert.equal(ok.status, 200);
     assert.equal(ok.body.difficulty, "hard");
     assert.equal(ok.body.quiz.length, 1);
+    assert.ok(ok.body.attemptId);
+    assert.equal(ok.body.quiz[0].answer,undefined);
 
     mockAICreate = async () => ({
       choices: [{ message: { content: "Sorry I cannot output JSON." } }],
@@ -473,4 +475,45 @@ describe("AI endpoints validation & reliability", () => {
     assert.equal(good.status, 201);
     assert.equal(good.body.percentage, 80);
   });
+});
+
+it("distinguishes missing users and storage outages",async()=>{
+  mockUsers.clear();
+  assert.equal((await req("GET","/api/history",{token:ownerToken})).status,401);
+  User.findById=()=>{throw new Error("private database detail")};
+  const response=await req("GET","/api/history",{token:ownerToken});
+  assert.equal(response.status,503);
+  assert.doesNotMatch(response.body.message,/private/);
+});
+it("limits uploads independently of previews and translations independently of summaries",async()=>{
+  process.env.LIMIT_UPLOAD="1";
+  process.env.LIMIT_TRANSLATE="1";
+  const isolated=http.createServer(createApp());
+  const original=baseUrl;
+  await new Promise(resolve=>isolated.listen(0,"127.0.0.1",resolve));
+  baseUrl="http://127.0.0.1:"+isolated.address().port;
+  try{
+    for(const path of ["/api/upload/pdf","/api/ai/translate"]){
+      assert.equal((await req("POST",path)).status,401);
+      const denied=await req("POST",path);
+      assert.equal(denied.status,429);
+      assert.ok(denied.headers.get("retry-after"));
+    }
+    assert.equal((await req("GET","/api/upload/file/"+DOC_ID)).status,401);
+    assert.equal((await req("POST","/api/ai/summary/"+DOC_ID)).status,401);
+  } finally {
+    baseUrl=original;
+    delete process.env.LIMIT_UPLOAD;
+    delete process.env.LIMIT_TRANSLATE;
+    isolated.close();
+  }
+});
+it("does not cache a failed chunk as complete",async()=>{
+ mockUploads[0].extractedText="a".repeat(6100);
+ mockUploads[0].processing={state:"complete"};
+ let calls=0;
+ mockAICreate=async()=>({choices:[{message:{content:++calls===1?"":"summary"}}]});
+ const generate=()=>req("POST","/api/ai/summary/"+DOC_ID,{token:ownerToken});
+ assert.equal((await generate()).body.summaryStatus,"partial");
+ assert.equal((await generate()).body.summaryStatus,"complete");
 });

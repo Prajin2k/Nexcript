@@ -1,14 +1,16 @@
+import { bounded, setting } from "../utils/concurrency.js";
+import { summaryResponse } from "../services/coverage.js";
 import { chunkText } from "../services/chunkService.js";
 import { generateAISummary } from "../services/aiService.js";
 import { findOwnedUpload } from "../utils/authz.js";
 
 const MAX_CHUNKS = 20; // Prevents excessive API calls / runaway latency on huge PDFs
-const TOTAL_DEADLINE_MS = 60000;
+const TOTAL_DEADLINE_MS = setting("SUMMARY_MS", 60000);
 
 // In-flight deduplication map prevents concurrent duplicate summary calls for the same document
 const inFlightSummaries = new Map();
 
-const computeSummary = async (upload) => {
+const computeSummary = async (upload, signal) => {
   const deadline = Date.now() + TOTAL_DEADLINE_MS;
   const extractedText = (upload.extractedText || "").trim();
 
@@ -17,6 +19,7 @@ const computeSummary = async (upload) => {
 
   const batchSize = 2;
   const summaries = [];
+  let failure;
 
   for (let i = 0; i < chunks.length; i += batchSize) {
     if (Date.now() > deadline) {
@@ -31,15 +34,16 @@ const computeSummary = async (upload) => {
       batch.map(async (chunk) => {
         if (!chunk || chunk.trim().length < 20) return "";
         try {
-          return await generateAISummary(chunk);
+          return await generateAISummary(chunk, signal);
         } catch (error) {
+          failure = error;
           console.error(
             "Summary chunk failed:",
-            error.message || "Unknown AI error"
+            error.message || "Unknown AI error",
           );
           return "";
         }
-      })
+      }),
     );
 
     summaries.push(...batchResults.filter(Boolean));
@@ -50,40 +54,35 @@ const computeSummary = async (upload) => {
   }
 
   if (summaries.length === 0) {
+    if (failure) throw failure;
     const err = new Error(
-      "Failed to generate summary from AI service. Please try again."
+      "Failed to generate summary from AI service. Please try again.",
     );
     err.statusCode = 502;
     throw err;
   }
 
-  let finalSummary = "";
-
-  if (summaries.length === 1) {
-    finalSummary = summaries[0];
-  } else {
-    const combined = summaries.join("\n");
-    const finalChunks = chunkText(combined, 6000).slice(0, 5);
-
-    const refinedParts = [];
-    for (const chunk of finalChunks) {
-      if (Date.now() > deadline) break;
-      const refined = await generateAISummary(chunk);
-      if (refined) refinedParts.push(refined);
+  let finalSummary = summaries.join("\n");
+  if (summaries.length > 1 && finalSummary.length <= 30000) {
+    const refined = [];
+    for (const chunk of chunkText(finalSummary, 6000)) {
+      const part = await generateAISummary(chunk, signal);
+      if (part) refined.push(part);
     }
-
-    finalSummary = refinedParts.join("\n").trim() || summaries.join("\n");
+    if (refined.length === Math.ceil(finalSummary.length / 6000))
+      finalSummary = refined.join("\n");
   }
-
-  if (allChunks.length > MAX_CHUNKS) {
-    finalSummary +=
-      "\n\n*Note: Summary was generated from the first portion of this very large document.*";
-  }
-
+  signal.throwIfAborted();
+  upload.summaryStatus =
+    summaries.length < allChunks.length ||
+    upload.processing?.state === "partial"
+      ? "partial"
+      : upload.processing?.state === "complete"
+        ? "complete"
+        : "unknown";
   upload.summary = finalSummary;
   await upload.save();
-
-  return finalSummary;
+  return summaryResponse(upload);
 };
 
 export const generateSummary = async (req, res) => {
@@ -94,10 +93,12 @@ export const generateSummary = async (req, res) => {
     if (!upload) return;
 
     // Preserve summary caching
-    if (upload.summary && upload.summary.trim()) {
-      return res.status(200).json({
-        summary: upload.summary,
-      });
+    if (
+      upload.summaryStatus !== "partial" &&
+      upload.summary &&
+      upload.summary.trim()
+    ) {
+      return res.status(200).json(summaryResponse(upload));
     }
 
     if (!(upload.extractedText || "").trim()) {
@@ -110,7 +111,10 @@ export const generateSummary = async (req, res) => {
     const key = String(upload._id);
     let pending = inFlightSummaries.get(key);
     if (!pending) {
-      pending = computeSummary(upload).finally(() => {
+      pending = bounded(
+        (signal) => computeSummary(upload, signal),
+        TOTAL_DEADLINE_MS,
+      ).finally(() => {
         inFlightSummaries.delete(key);
       });
       inFlightSummaries.set(key, pending);
@@ -118,10 +122,10 @@ export const generateSummary = async (req, res) => {
 
     const finalSummary = await pending;
 
-    return res.status(200).json({
-      summary: finalSummary,
-    });
+    return res.status(200).json(finalSummary);
   } catch (error) {
+    if (error.statusCode === 503)
+      return res.status(503).json({ message: "AI busy. Please retry." });
     const statusCode =
       error.status === 429
         ? 429

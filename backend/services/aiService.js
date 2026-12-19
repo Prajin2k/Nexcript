@@ -2,13 +2,13 @@ import client, { DEFAULT_AI_MODEL } from "../config/groq.js";
 import { withRetryAndTimeout, sanitizePromptText } from "../utils/aiHelpers.js";
 import { aiSemaphore } from "../utils/concurrency.js";
 
-export const generateAISummary = async (text) => {
+export const generateAISummary = async (text, parent) => {
   const safeText = sanitizePromptText(text, 7000);
   if (!safeText) return "";
 
-  return aiSemaphore.run(() =>
+  return aiSemaphore.run((signal) =>
     withRetryAndTimeout(
-      async () => {
+      async (attempt) => {
         const completion = await client.chat.completions.create({
           model: DEFAULT_AI_MODEL,
           messages: [
@@ -24,11 +24,12 @@ export const generateAISummary = async (text) => {
           ],
           max_tokens: 700,
           temperature: 0.3,
-        });
+        }, {signal: attempt});
 
+        if (completion.choices[0]?.finish_reason === "length") return "";
         return completion.choices[0]?.message?.content?.trim() || "";
       },
-      { timeoutMs: 30000, maxRetries: 2, baseDelayMs: 600 }
-    )
+      { signal, timeoutMs: 30000, maxRetries: 2, baseDelayMs: 600 }
+    ), parent
   );
 };

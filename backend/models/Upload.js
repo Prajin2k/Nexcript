@@ -51,6 +51,13 @@ const uploadSchema = new mongoose.Schema(
       required: true,
     },
 
+    processing: {
+      state: {type:String, enum:["complete","partial","empty","unknown"]},
+      startedAt:Date, finishedAt:Date, ocr:Boolean, totalPages:Number, processedPages:Number,
+      skippedPages:Number, failedPages:Number, characters:Number, coverage:Number,
+      truncated:Boolean, warnings:{type:[String],default:undefined}
+    },
+    summaryStatus: {type:String, enum:["complete","partial","unknown"]},
     summary: {
       type: String,
       default: "",

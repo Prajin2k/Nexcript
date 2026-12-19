@@ -1,3 +1,5 @@
+import { bounded, setting } from "./concurrency.js";
+import { setTimeout as sleep } from "node:timers/promises";
 const DEFAULT_TIMEOUT_MS = 30000;
 const DEFAULT_MAX_RETRIES = 2;
 const DEFAULT_BASE_DELAY_MS = 600;
@@ -53,7 +55,7 @@ export const withRetryAndTimeout = async (
   fn,
   {
     timeoutMs = DEFAULT_TIMEOUT_MS,
-    maxRetries = DEFAULT_MAX_RETRIES,
+    signal, maxRetries = DEFAULT_MAX_RETRIES,
     baseDelayMs = DEFAULT_BASE_DELAY_MS,
   } = {}
 ) => {
@@ -61,8 +63,11 @@ export const withRetryAndTimeout = async (
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      return await withTimeout(fn(), timeoutMs);
+      const result = await bounded(fn, setting("PROVIDER_MS", timeoutMs), signal);
+      if (result?.choices?.[0]?.finish_reason === "length") throw new Error("Incomplete output");
+      return result;
     } catch (error) {
+      signal?.throwIfAborted();
       lastError = error;
       const shouldRetry =
         attempt < maxRetries && isRetryableError(error);
@@ -72,7 +77,7 @@ export const withRetryAndTimeout = async (
       }
 
       const delay = baseDelayMs * Math.pow(2, attempt);
-      await new Promise((resolve) => setTimeout(resolve, delay));
+      await sleep(delay + Math.random() * baseDelayMs, undefined, {signal});
     }
   }
 
@@ -137,7 +142,11 @@ export const validateQuizItems = (data) => {
       answer: item.answer.trim(),
     }));
 
-  if (normalized.length === 0) {
+  const unique = values => new Set(values.map(v => v.toLowerCase())).size === values.length;
+  if (normalized.length !== data.length || data.length > 20 ||
+      !unique(normalized.map(q => q.question)) ||
+      normalized.some(q => !unique(q.options) || q.options.length > 8 ||
+        !q.options.includes(q.answer) || q.question.length > 2000 || q.options.some(o => o.length > 1000))) {
     throw new Error("AI returned no valid quiz questions");
   }
 

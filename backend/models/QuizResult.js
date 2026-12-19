@@ -16,9 +16,13 @@ const quizResultSchema = new mongoose.Schema(
       index: true,
     },
 
+    state: {type:String,enum:["pending","graded","unverified"]},
+    submittedAt:Date, incorrect:Number,
+    questions:{type:[{question:String,options:[String],answer:String}],select:false,default:undefined},
+    answers:{type:[{id:Number,option:String}],select:false,default:undefined},
     score: {
       type: Number,
-      required: true,
+      required() {return this.state !== "pending";},
       min: 0,
     },
 
@@ -30,7 +34,7 @@ const quizResultSchema = new mongoose.Schema(
 
     percentage: {
       type: Number,
-      required: true,
+      required() {return this.state !== "pending";},
       min: 0,
       max: 100,
     },

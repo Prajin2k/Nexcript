@@ -1,3 +1,4 @@
+import {contextWarning} from "../services/coverage.js";
 import client, { DEFAULT_AI_MODEL } from "../config/groq.js";
 import Chat from "../models/Chat.js";
 import { findOwnedUpload } from "../utils/authz.js";
@@ -113,9 +114,9 @@ RULES:
 `;
 
     // GENERATE AI RESPONSE WITH CONCURRENCY LIMIT, TIMEOUT & RETRY
-    const completion = await aiSemaphore.run(() =>
+    const completion = await aiSemaphore.run((signal) =>
       withRetryAndTimeout(
-        () =>
+        (attempt) =>
           client.chat.completions.create({
             model: DEFAULT_AI_MODEL,
             messages: [
@@ -130,9 +131,9 @@ RULES:
             ],
             max_tokens: 1200,
             temperature: 0.3,
-          }),
-        { timeoutMs: 30000, maxRetries: 2, baseDelayMs: 600 }
-      )
+          }, {signal: attempt}),
+        { signal, timeoutMs: 30000, maxRetries: 2, baseDelayMs: 600 }
+      ), req.operationSignal
     );
 
     const answer =
@@ -167,9 +168,11 @@ RULES:
     }
 
     return res.status(200).json({
+      warning:contextWarning(upload,18000),
       answer,
     });
   } catch (error) {
+    if (error.statusCode === 503) return res.status(503).json({message: "AI busy. Please retry."});
     console.error("AI Chat error:", error.message);
 
     const statusCode =
@@ -209,6 +212,7 @@ export const getChatHistory = async (req, res) => {
 
     return res.status(200).json(chat.messages);
   } catch (error) {
+    if (error.statusCode === 503) return res.status(503).json({message: "AI busy. Please retry."});
     console.error("Chat history error:", error.message);
 
     return res.status(500).json({

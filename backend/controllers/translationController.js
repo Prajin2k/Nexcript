@@ -24,12 +24,13 @@ export const translateText = async (req, res) => {
       });
     }
 
+    if (text.length > MAX_TRANSLATE_LENGTH) return res.status(400).json({message:"Translate up to 10,000 characters at a time."});
     const safeLanguage = language.trim();
     const safeText = sanitizePromptText(text, MAX_TRANSLATE_LENGTH);
 
-    const completion = await aiSemaphore.run(() =>
+    const completion = await aiSemaphore.run((signal) =>
       withRetryAndTimeout(
-        () =>
+        (attempt) =>
           client.chat.completions.create({
             model: DEFAULT_AI_MODEL,
             messages: [
@@ -44,9 +45,9 @@ export const translateText = async (req, res) => {
             ],
             max_tokens: 2000,
             temperature: 0.2,
-          }),
-        { timeoutMs: 30000, maxRetries: 2, baseDelayMs: 600 }
-      )
+          }, {signal: attempt}),
+        { signal, timeoutMs: 30000, maxRetries: 2, baseDelayMs: 600 }
+      ), req.operationSignal
     );
 
     const translation = completion.choices[0]?.message?.content?.trim() || "";
@@ -55,6 +56,7 @@ export const translateText = async (req, res) => {
       translation,
     });
   } catch (error) {
+    if (error.statusCode === 503) return res.status(503).json({message: "AI busy. Please retry."});
     console.error("Translation error:", error.message);
 
     const statusCode =

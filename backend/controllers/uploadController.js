@@ -46,14 +46,20 @@ export const uploadPDF = async (req, res) => {
       });
     }
 
+    const processing = {startedAt:new Date(),ocr:detectedType==="image",warnings:[]};
     let extractedText = "";
 
     if (detectedType === "pdf") {
-      extractedText = await extractPDFText(file.path);
+      extractedText = await extractPDFText(file.path,processing,req.operationSignal);
     } else if (detectedType === "image") {
-      extractedText = await extractImageText(file.path);
+      extractedText = await extractImageText(file.path,req.operationSignal);
+      processing.warnings.push("Image text was read by OCR and may contain errors.");
     }
 
+    processing.characters = extractedText.length;
+    processing.finishedAt = new Date();
+    processing.state = !extractedText ? "empty" : processing.ocr ? "unknown" :
+      processing.warnings.length ? "partial" : "complete";
     const ext = path.extname(file.originalname || "").toLowerCase();
     const contentType = CONTENT_TYPES[ext] || file.mimetype || "application/octet-stream";
 
@@ -85,7 +91,7 @@ export const uploadPDF = async (req, res) => {
       storageId: storedObject.storageId,
       mimeType: contentType,
       sizeBytes: storedObject.sizeBytes,
-      extractedText,
+      processing, extractedText,
       fileType: detectedType,
       user: req.user._id,
     });
@@ -99,7 +105,7 @@ export const uploadPDF = async (req, res) => {
     return res.status(201).json({
       message: responseMessage,
       upload,
-      warning: extractedText ? undefined : responseMessage,
+      warning: extractedText ? processing.warnings.join(" ") : responseMessage,
     });
   } catch (error) {
     // Clean up local temp file

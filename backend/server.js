@@ -1,3 +1,4 @@
+import { setting } from "./utils/concurrency.js";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -81,47 +82,24 @@ export const createApp = () => {
   );
 
   // Rate limiters
-  const globalLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 150,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: {
-      message: "Too many requests from this IP. Please try again later.",
-    },
+  const policy = (name, max) => rateLimit({
+    windowMs: 900000, max: setting("LIMIT_" + name, max, 10000),
+    standardHeaders: true, legacyHeaders: false,
+    message: { message: "Too many requests. Please try again later." },
   });
-
-  const authLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 25,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: {
-      message: "Too many authentication attempts. Please try again later.",
-    },
-  });
-
-  const aiLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 40,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: {
-      message: "Too many AI requests. Please wait before trying again.",
-    },
-  });
-
-  const uploadLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 20,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: {
-      message: "Too many file uploads. Please wait before trying again.",
-    },
-  });
-
+  const globalLimiter = policy("GLOBAL",150);
+  const authLimiter = policy("AUTH",25);
+  const aiLimiter = policy("AI",40);
+  const readLimiter = policy("READ",100);
+  const uploadLimiter = policy("UPLOAD",20);
+  const translationLimiter = policy("TRANSLATE",40);
   app.use(globalLimiter);
+  app.use((req,res,next) => {
+    const ctrl = new AbortController();
+    req.operationSignal = ctrl.signal;
+    res.once("close", () => { if (!res.writableEnded) ctrl.abort(); });
+    next();
+  });
 
   // Body parsing with size limits
   app.use(express.json({ limit: "2mb" }));
@@ -142,13 +120,15 @@ export const createApp = () => {
 
   // Routes (unauthenticated /uploads static serving removed)
   app.use("/api/auth", authLimiter, authRoutes);
-  app.use("/api/upload", uploadLimiter, uploadRoutes);
-  app.use("/api/ai", aiLimiter, aiRoutes);
-  app.use("/api/ai", aiLimiter, translationRoutes);
+  app.use("/api/upload", (req,res,next) => (req.method === "GET" || req.method === "HEAD" ? readLimiter : uploadLimiter)(req,res,next), uploadRoutes);
+  app.use("/api/ai/summary", aiLimiter);
+  app.use("/api/ai", aiRoutes);
+  app.use("/api/ai/translate", translationLimiter);
+  app.use("/api/ai", translationRoutes);
   app.use("/api/quiz", aiLimiter, quizRoutes);
   app.use("/api/quiz-results", quizResultRoutes);
   app.use("/api/quiz-automation", quizAutomationRoutes);
-  app.use("/api/chat", aiLimiter, chatRoutes);
+  app.use("/api/chat", (req,res,next) => (req.method === "GET" ? readLimiter : aiLimiter)(req,res,next), chatRoutes);
   app.use("/api/history", historyRoutes);
   app.use("/api/flashcards", aiLimiter, flashcardRoutes);
 

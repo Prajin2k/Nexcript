@@ -15,6 +15,7 @@ function SummaryPage() {
   useNavigate();
   const { id } = useParams();
 
+  const [warning,setWarning] = useState("");
   const [summary, setSummary] =
     useState("");
 const [language,
@@ -287,28 +288,10 @@ useEffect(() => {
 
       try {
 
-const historyResponse = await API.get("/history");
-
-let selectedFile = historyResponse.data.find(
-  (item) => item._id === id
-);
-
-if (selectedFile && !selectedFile.summary) {
-  setStatus("Generating AI summary...");
-  setProgress(30);
-
-  const summaryResponse = await API.post(`/ai/summary/${id}`, {});
-
-  setStatus("Finalizing summary...");
-  setProgress(80);
-
-  selectedFile = {
-    ...selectedFile,
-    summary: summaryResponse.data.summary,
-  };
-}
-
-
+        setStatus("Generating AI summary...");
+        setProgress(30);
+        const {data:selectedFile} = await API.post(`/ai/summary/${id}`, {});
+        setWarning(selectedFile.warning || "");
         if (selectedFile) {
 
           setSummary(
@@ -588,6 +571,7 @@ setStatus(
 }}
         >
 
+          {warning && <p role="status" className="alert alert-warning">{warning}</p>}
           <ReactMarkdown>
 
             {summary}

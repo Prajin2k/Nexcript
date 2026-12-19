@@ -65,7 +65,12 @@ API.interceptors.request.use(
 
 // Handle expired/invalid sessions gracefully
 API.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (response.data?.warning && /^\/(quiz|chat|flashcards)\//.test(response.config.url)) {
+      import("react-toastify").then(({toast}) => toast.info(response.data.warning));
+    }
+    return response;
+  },
   (error) => {
     const status = error.response?.status;
     const requestUrl = error.config?.url || "";

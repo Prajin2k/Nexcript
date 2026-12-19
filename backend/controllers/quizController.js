@@ -1,3 +1,5 @@
+import {contextWarning} from "../services/coverage.js";
+import {startAttempt} from "../services/assessment.js";
 import client, { DEFAULT_AI_MODEL } from "../config/groq.js";
 import { findOwnedUpload } from "../utils/authz.js";
 import {
@@ -38,9 +40,9 @@ export const generateQuiz = async (req, res) => {
       });
     }
 
-    const completion = await aiSemaphore.run(() =>
+    const completion = await aiSemaphore.run((signal) =>
       withRetryAndTimeout(
-        () =>
+        (attempt) =>
           client.chat.completions.create({
             model: DEFAULT_AI_MODEL,
             messages: [
@@ -70,9 +72,9 @@ Format:
             ],
             max_tokens: 1800,
             temperature: 0.4,
-          }),
-        { timeoutMs: 30000, maxRetries: 2, baseDelayMs: 600 }
-      )
+          }, {signal: attempt}),
+        { signal, timeoutMs: 30000, maxRetries: 2, baseDelayMs: 600 }
+      ), req.operationSignal
     );
 
     const quizText = completion.choices[0]?.message?.content || "";
@@ -80,10 +82,12 @@ Format:
     const quiz = validateQuizItems(parsed);
 
     return res.status(200).json({
-      quiz,
+      warning:contextWarning(upload,6000),
+      ...await startAttempt(req.user._id,upload._id,quiz),
       difficulty,
     });
   } catch (error) {
+    if (error.statusCode === 503) return res.status(503).json({message: "AI busy. Please retry."});
     console.error("Quiz generation error:", error.message);
 
     const statusCode =

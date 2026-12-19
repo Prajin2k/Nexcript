@@ -61,7 +61,10 @@ describe("PDF.js 6.x extraction & edge cases", () => {
         buildTextPdf(["Page one content", "Page two content"])
       );
 
-      const t1 = await extractPDFText(singlePath);
+      const metadata = {};
+      const t1 = await extractPDFText(singlePath,metadata);
+      assert.equal(metadata.coverage,100);
+      assert.equal(metadata.processedPages,1);
       assert.match(t1, /Nexcript PDF extraction check/);
 
       const t2 = await extractPDFText(multiPath);
