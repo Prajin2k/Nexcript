@@ -197,6 +197,7 @@ beforeEach(() => {
   Upload.updateOne = async () => ({ matchedCount: 1 });
   Conversation.findOne = async () => ({ count: 0, save: async () => {} });
   Conversation.deleteOne = async () => ({});
+  Conversation.distinct=()=>({session:async()=>[]});Conversation.deleteMany=async()=>({});
   Message.deleteMany = async () => ({});
   Chunk.deleteMany=async()=>({});
   Chat.deleteMany = async () => ({ deletedCount: 0 });

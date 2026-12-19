@@ -10,7 +10,8 @@ import { migrate } from "../scripts/migrate-v2.js";
 import { buildTextPdf } from "../tests/fixture.js";
 
 test("isolated replica set, real auth, GridFS, migration, scoring, concurrency and cleanup", async (t) => {
-  process.env.NODE_ENV = "test";process.env.DOCUMENT_WORKER="0";
+  process.env.NODE_ENV = "test";
+  process.env.DOCUMENT_WORKER = "0";
   process.env.JWT_SECRET = randomUUID();
   process.env.STORAGE_BACKEND = "gridfs";
   await mongoose.connect(
@@ -43,7 +44,16 @@ test("isolated replica set, real auth, GridFS, migration, scoring, concurrency a
     assert.ok(r.headers.get("x-request-id"));
     if (r.status !== status)
       assert.fail(path + " " + r.status + " " + (await r.text()));
-    if (r.status === 204) return;
+    if (
+      r.status === 204 ||
+      r.headers.get("content-type")?.includes("text/plain")
+    )
+      return;
+    if (r.headers.get("content-type")?.includes("ndjson"))
+      return (await r.text())
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
     if (r.headers.get("content-type").includes("pdf"))
       return Buffer.from(await r.arrayBuffer());
     return r.json();
@@ -128,6 +138,56 @@ test("isolated replica set, real auth, GridFS, migration, scoring, concurrency a
       },
     ],
   });
+  const folder = await request("workspace/folders", "POST", {
+    name: "Research",
+  });
+  await request("workspace/move/" + id, "PATCH", { folder: folder._id });
+  assert.equal(
+    (await request("workspace/library?q=Safe&folder=" + folder._id)).total,
+    1,
+  );
+  const thread = await request("workspace/threads/" + id, "POST", {
+    name: "Study",
+  });
+  token = foreign;
+  await request("workspace/folders/" + folder._id, "DELETE", undefined, 404);
+  await request(chat + "/" + thread._id, "GET", undefined, 404);
+  token = original;
+  await request("workspace/folders/" + folder._id, "DELETE");
+  assert.equal((await request("workspace/library?folder=none")).total, 1);
+  const previous = client.chat.completions.create;
+  client.chat.completions.create = async function* () {
+    yield { choices: [{ delta: { content: "First " } }] };
+    yield {
+      choices: [{ delta: { content: "answer" }, finish_reason: "stop" }],
+    };
+  };
+  const events = await request(chat, "POST", {
+    ...turn,
+    stream: true,
+    thread: thread._id,
+  });
+  assert.deepEqual(
+    events.map((e) => e.type),
+    ["started", "delta", "delta", "citations", "complete"],
+  );
+  assert.equal(
+    (await request(chat + "/" + thread._id))[1].text,
+    "First answer",
+  );
+  assert.equal((await request(chat)).length, 4);
+  client.chat.completions.create = async function* () {
+    yield { choices: [{ delta: { content: "unfinished" } }] };
+  };
+  assert.equal(
+    (
+      await request(chat, "POST", { ...turn, stream: true, thread: thread._id })
+    ).at(-1).type,
+    "error",
+  );
+  assert.equal((await request(chat + "/" + thread._id)).length, 2);
+  await request("workspace/threads/" + id + "/" + thread._id, "DELETE");
+  client.chat.completions.create = previous;
   const { quiz, attemptId } = await request("quiz/" + id);
   assert.equal(quiz[0].answer, undefined);
   const body = { attemptId, fileId: id, answers: [{ id: 0, option: "A" }] };

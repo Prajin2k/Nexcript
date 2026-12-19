@@ -42,7 +42,7 @@ export const schemas = {
   rename: z.strictObject({ title: text(255).regex(/^[^\x00-\x1f\x7f/\\]+$/u) }),
   chat: z.strictObject({
     question: text(2000),
-    requestId: z.uuid().optional(),
+    requestId: z.uuid().optional(), thread:id.optional(),stream:z.boolean().optional(),language:z.enum(["English","Tamil","Tanglish"]).optional(),
   }),
   notes: z.strictObject({ fileId: id, aiNotes: z.string().max(50000) }),
   translate: z.strictObject({ text: text(10000), language: text(32) }),

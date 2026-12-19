@@ -7,6 +7,8 @@ import LandingPage from "../pages/LandingPage";
 
 const Layout = lazy(() => import("../components/Layout"));
 
+const Workspace=lazy(()=>import("../pages/Workspace"));
+const Library=lazy(()=>import("../pages/Library"));
 const Dashboard = lazy(() => import("../pages/Dashboard"));
 const Login = lazy(() => import("../pages/Login"));
 const Register = lazy(() => import("../pages/Register"));
@@ -37,6 +39,8 @@ export default function AppRoutes() {
     <ErrorBoundary>
       <Suspense fallback={<PageLoader />}>
         <Routes>
+          <Route path="/workspace/:id" element={<PrivateRoute><Workspace/></PrivateRoute>}/>
+          <Route path="/library" element={<ProtectedLayoutRoute><Library/></ProtectedLayoutRoute>}/>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />

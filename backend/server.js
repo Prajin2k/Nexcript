@@ -1,3 +1,4 @@
+import workspace from "./routes/workspace.js";
 import { setting } from "./utils/concurrency.js";
 import {closeQueue} from "./config/queue.js";
 import express from "express";
@@ -159,6 +160,7 @@ export const createApp = () => {
     chatRoutes,
   );
   app.post("/api/documents/:id/reindex",policy("REINDEX",10));
+  app.use("/api/workspace", readLimiter, workspace);
   app.use("/api/documents", readLimiter, documentRoutes);
   app.use("/api/history", readLimiter, historyRoutes);
   app.use("/api", collections);

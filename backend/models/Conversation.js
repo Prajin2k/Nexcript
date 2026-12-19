@@ -1,12 +1,13 @@
 import mongoose from "mongoose";
 const { Schema } = mongoose;
 const owner = { type: Schema.Types.ObjectId, ref: "User", required: true };
-// One conversation per upload. Its _id doubles as the document reference.
+// Legacy thread IDs equal the upload ID. Named threads carry a file reference.
 const conversation = new Schema(
-  { user: owner, count: { type: Number, default: 0 } },
+  { file:Schema.Types.ObjectId,name:String,user: owner, count: { type: Number, default: 0 } },
   { timestamps: true, autoIndex: false },
 );
 conversation.index({ user: 1, updatedAt: -1, _id: -1 });
+conversation.index({user:1,file:1,updatedAt:-1});
 const message = new Schema(
   {
     conversation: {

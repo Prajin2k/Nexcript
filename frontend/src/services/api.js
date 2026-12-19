@@ -81,6 +81,7 @@ API.interceptors.response.use(
 
     if (status === 401 && !isAuthAttempt && error.config?.headers?.Authorization === "Bearer " + localStorage.getItem("token")) {
       clearApiCache();
+      window.dispatchEvent(new Event("session-ended"));
       localStorage.removeItem("token");
       localStorage.removeItem("userInfo");
       if (

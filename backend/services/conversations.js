@@ -32,7 +32,15 @@ export async function writeConversation(upload, turn) {
       throw Object.assign(new Error("Document not found."), {
         statusCode: 404,
       });
-    let thread = await Conversation.findOne({ _id, user }, null, { session });
+    upload.signal?.throwIfAborted();
+    const cid = upload.thread || _id;
+    let thread = await Conversation.findOne(
+      upload.thread ? { _id: cid, file: _id, user } : { _id, user },
+      null,
+      { session },
+    );
+    if (upload.thread && !thread)
+      throw Object.assign(Error("Session unavailable"), { statusCode: 404 });
     const fresh = !thread;
     if (!thread) {
       thread = new Conversation({ _id, user, createdAt: upload.createdAt });
@@ -42,7 +50,7 @@ export async function writeConversation(upload, turn) {
       let batch = [];
       for await (const { sender, text } of stream) {
         batch.push({
-          conversation: _id,
+          conversation: cid,
           user,
           sender,
           text,
@@ -59,13 +67,13 @@ export async function writeConversation(upload, turn) {
       const { question, answer, requestId } = turn;
       if (requestId) {
         const old = await Message.findOne(
-          { conversation: _id, user, requestId },
+          { conversation: cid, user, requestId },
           null,
           { session },
         );
         if (old) {
           const prior = await Message.findOne(
-            { conversation: _id, user, position: old.position - 1 },
+            { conversation: cid, user, position: old.position - 1 },
             null,
             { session },
           );
@@ -76,7 +84,7 @@ export async function writeConversation(upload, turn) {
           return { answer: old.text, citations: old.citations, mode: old.mode };
         }
       }
-      const common = { conversation: _id, user, createdAt: new Date() };
+      const common = { conversation: cid, user, createdAt: new Date() };
       await Message.insertMany(
         [
           {
@@ -108,10 +116,14 @@ export async function writeConversation(upload, turn) {
 export async function readMessages(upload, input) {
   const { _id, user } = upload;
   const { offset, limit } = bounds(input);
-  const thread = await Conversation.findOne({ _id, user }).lean();
+  const cid = upload.thread || _id;
+  const thread = await Conversation.findOne(
+    upload.thread ? { _id: cid, file: _id, user } : { _id, user },
+  ).lean();
+  if (upload.thread && !thread) return { items: [], total: 0 };
   if (thread) {
     const items = await Message.find({
-      conversation: _id,
+      conversation: cid,
       user,
       position: { $gte: offset, $lt: offset + limit },
     })
@@ -142,7 +154,14 @@ export async function deleteRecords(upload) {
     const removed = await Upload.deleteOne({ _id, user }, { session });
     if (!removed.deletedCount) throw new Error("Document no longer available");
     await Chunk.deleteMany({ file: _id, user }, { session });
-    await Message.deleteMany({ conversation: _id, user }, { session });
+    const ids = await Conversation.distinct("_id", { file: _id, user }).session(
+      session,
+    );
+    await Message.deleteMany(
+      { conversation: { $in: [_id, ...ids] }, user },
+      { session },
+    );
+    await Conversation.deleteMany({ file: _id, user }, { session });
     await Conversation.deleteOne({ _id, user }, { session });
     await Chat.deleteMany({ fileId: _id }, { session });
     await QuizResult.deleteMany({ file: _id, user }, { session });

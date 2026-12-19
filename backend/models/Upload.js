@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 const uploadSchema = new mongoose.Schema(
   {
+    folder: mongoose.Schema.Types.ObjectId,
     title: {
       type: String,
       required: true,
@@ -169,6 +170,7 @@ const uploadSchema = new mongoose.Schema(
 );
 
 // Compound index for fast per-user listing sorted by newest first
+uploadSchema.index({user:1,folder:1,createdAt:-1});
 uploadSchema.index({ user: 1, createdAt: -1 });
 
 uploadSchema.index(

@@ -31,3 +31,7 @@ Branch feature/nexcript-v2-phase-0-1 continued from 575e8a3999bea31dca5e3bdeb3f8
 Added backend/rag, Chunk, embedding-runtime, migration, evaluation, chat and assessment evidence, worker summaries and frontend progress and citation navigation. Final local results were 57 backend passes, two real database integrations, nine mocked browser passes, successful typecheck, lint, build, prerender and clean audits. Local migration dry run queued zero, repeated index creation passed and eligible legacy content indexed. See [operations and benchmark](PROCESSING.md).
 
 Next review staging resource budgets, crash recovery, representative legacy migration, real Groq output and timeouts, PDF page navigation and any optional remote adapter or Atlas setup. Redis and a persistent worker are required. No hosted resources changed. Hold release and later roadmap work for approval.
+
+## Phase 4 checkpoint
+
+Continued feature/nexcript-v2-phase-0-1 from 8cb58fba7d19d63e0bb4f616dbad2ec362743509. Baseline 57 backend, two integrations and nine browser passes. Added workspace routes, streaming chat, named threads, folder library, query cache and lazy PDF reader. Backend tests and both isolated integrations passed including simulated streaming and incomplete response rejection. Chromium verified PDF citation navigation and responsive widths 360, 390, 768, 1024 and 1440. Fixed mobile library wrapping after screenshot review. Lint, build and typecheck passed. Hosted streaming and live provider tests remain pending. Next add learning features and the additive index migration.

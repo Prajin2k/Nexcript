@@ -1,13 +1,15 @@
+import { generate } from "../services/stream.js";
 import { suspicious } from "../rag/retrieval.js";
 import { grounded, insufficient } from "../rag/evidence.js";
 import { contextWarning } from "../services/coverage.js";
-import client, { DEFAULT_AI_MODEL } from "../config/groq.js";
+import { DEFAULT_AI_MODEL } from "../config/groq.js";
 import { writeConversation, readMessages } from "../services/conversations.js";
 import { reportPage } from "../services/pagination.js";
 import { findOwnedUpload } from "../utils/authz.js";
 import { sanitizePromptText, withRetryAndTimeout } from "../utils/aiHelpers.js";
 import { aiSemaphore } from "../utils/concurrency.js";
 
+import { Conversation } from "../models/Conversation.js";
 const MAX_QUESTION_LENGTH = 2000;
 
 // CHAT WITH PDF
@@ -39,13 +41,39 @@ export const chatWithPDF = async (req, res) => {
     );
     if (!upload) return;
 
+    if (req.body.thread) {
+      if (
+        !(await Conversation.exists({
+          _id: req.body.thread,
+          file: id,
+          user: req.user._id,
+        }))
+      )
+        return res.sendStatus(404);
+      upload.thread = req.body.thread;
+    }
+    upload.signal = req.operationSignal;
+    upload.language = req.body.language;
+    if (req.body.stream) {
+      res.type("application/x-ndjson").set("X-Accel-Buffering", "no");
+      upload.sendEvent = (type, data) => {
+        if (!res.destroyed) res.write(JSON.stringify({ type, data }) + "\n");
+      };
+      upload.sendEvent("started", req.body.requestId);
+    }
+    const finish = (data) => {
+      if (!upload.sendEvent) return res.json(data);
+      upload.sendEvent("citations", data.citations || []);
+      upload.sendEvent("complete", data);
+      res.end();
+    };
     const decline = async () => {
       const saved = await writeConversation(upload, {
         ...insufficient,
         question: cleanQuestion,
         requestId: req.body.requestId,
       });
-      return res.json(saved);
+      return finish(saved);
     };
     if (suspicious(cleanQuestion)) return await decline();
     if (upload.revision && upload.indexing?.state === "ready") {
@@ -55,12 +83,16 @@ export const chatWithPDF = async (req, res) => {
         question: cleanQuestion,
         requestId: req.body.requestId,
       });
-      return res.json({ ...saved, warning: contextWarning(upload, Infinity) });
+      return finish({ ...saved, warning: contextWarning(upload, Infinity) });
     }
     // GET EXTRACTED DOCUMENT TEXT
     const documentText = upload.extractedText || "";
 
     if (!documentText.trim()) {
+      if (upload.sendEvent)
+        return res.end(
+          JSON.stringify({ type: "error", data: "No readable text." }) + "\n",
+        );
       return res.status(400).json({
         message: "No readable text found in this document.",
       });
@@ -142,7 +174,7 @@ RULES:
       (signal) =>
         withRetryAndTimeout(
           (attempt) =>
-            client.chat.completions.create(
+            generate(
               {
                 model: DEFAULT_AI_MODEL,
                 messages: [
@@ -158,9 +190,15 @@ RULES:
                 max_tokens: 1200,
                 temperature: 0.3,
               },
-              { signal: attempt },
+              attempt,
+              upload,
             ),
-          { signal, timeoutMs: 30000, maxRetries: 2, baseDelayMs: 600 },
+          {
+            signal,
+            timeoutMs: 30000,
+            maxRetries: upload.sendEvent ? 0 : 2,
+            baseDelayMs: 600,
+          },
         ),
       req.operationSignal,
     );
@@ -175,13 +213,18 @@ RULES:
       answer,
       requestId: req.body.requestId,
     });
-    return res
-      .status(200)
-      .json({
-        warning: "Limited document context. " + contextWarning(upload, 18000),
-        ...saved,
-      });
+    return finish({
+      warning: "Limited document context. " + contextWarning(upload, 18000),
+      ...saved,
+    });
   } catch (error) {
+    if (res.headersSent)
+      return res.end(
+        JSON.stringify({
+          type: req.operationSignal.aborted ? "cancelled" : "error",
+          data: "Generation interrupted.",
+        }) + "\n",
+      );
     if ([404, 409].includes(error.statusCode))
       return res.status(error.statusCode).json({ message: error.message });
     if (error.statusCode === 503)
@@ -209,6 +252,18 @@ export async function getChatHistory(req, res) {
     "user",
   );
   if (!upload) return;
+  if (req.params.thread) {
+    if (
+      !/^[a-f0-9]{24}$/.test(req.params.thread) ||
+      !(await Conversation.exists({
+        _id: req.params.thread,
+        file: upload._id,
+        user: req.user._id,
+      }))
+    )
+      return res.sendStatus(404);
+    upload.thread = req.params.thread;
+  }
   const { items, total } = await readMessages(upload, res.locals.pagination);
   reportPage(res, total);
   res.json(items);

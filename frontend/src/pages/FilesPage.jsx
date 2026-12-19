@@ -151,6 +151,7 @@ const filteredFiles = useMemo(() => {
   return (
 
     <div className="container-fluid px-lg-4 px-2">
+      <button className="btn btn-primary float-end" onClick={()=>navigate("/library")}>Organize library</button>
 <button
   className="btn mb-4 back-btn nx-back-btn"
 

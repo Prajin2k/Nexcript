@@ -94,6 +94,7 @@ function FileDetailsPage() {
   return (
 
     <div className="container py-4">
+      <button className="btn btn-primary float-end" onClick={()=>navigate("/workspace/"+id)}>Open workspace</button>
 
       <button
         className="btn mb-4 back-btn nx-back-btn"

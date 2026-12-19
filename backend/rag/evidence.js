@@ -1,9 +1,10 @@
+import {generate} from "../services/stream.js";
 import { z } from "zod";
 import { segments } from "./chunks.js";
 import { suspicious, retrieve } from "./retrieval.js";
 import { aiSemaphore } from "../utils/concurrency.js";
 import { withRetryAndTimeout } from "../utils/aiHelpers.js";
-import client, { DEFAULT_AI_MODEL } from "../config/groq.js";
+import { DEFAULT_AI_MODEL } from "../config/groq.js";
 export const insufficient = {
   answer: "I could not find sufficient supporting evidence in this document.",
   citations: [],
@@ -52,7 +53,7 @@ export async function grounded(upload, question, signal) {
     (s) =>
       withRetryAndTimeout(
         (attempt) =>
-          client.chat.completions.create(
+          generate(
             {
               model: DEFAULT_AI_MODEL,
               messages: [
@@ -73,9 +74,9 @@ export async function grounded(upload, question, signal) {
               max_tokens: 1200,
               temperature: 0.1,
             },
-            { signal: attempt },
+            attempt,upload,rows,
           ),
-        { signal: s },
+        { signal: s,...(upload.sendEvent?{maxRetries:0}:{}) },
       ),
     signal,
   );
