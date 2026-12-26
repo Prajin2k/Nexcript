@@ -259,6 +259,16 @@ npm run dev
 
 ---
 
+## Technical Article
+
+Read the full engineering breakdown on **DEV Community** by **Prajin M**:
+
+**[How I Built Nexcript: An AI-Powered Research Assistant with MERN, OCR and LLMs](https://dev.to/prajin2k/how-i-built-nexcript-an-ai-powered-research-assistant-with-mern-ocr-and-llms-25jk)**
+
+The article covers Nexcript's MERN stack architecture, selectable PDF extraction (`pdfjs-dist`) and bounded image OCR (`tesseract.js`), contextual Groq LLM integration for summaries, quizzes, flashcards, and document chat, backend reliability with concurrency semaphores and retry/timeout guards, private GridFS document storage, and V2 frontend performance optimizations.
+
+---
+
 ## Developer Attribution
 
 Developed independently by **Prajin M** — Software & AI Developer.
